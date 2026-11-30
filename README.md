@@ -4,9 +4,9 @@
 
 A backend for selling tickets to events, built around one hard problem: **many people trying to book the same seat at the same moment, with no double booking.**
 
-**Stack:** Django 5.2, Django REST Framework, PostgreSQL 16, Redis 7, Celery, Docker Compose, Gunicorn.
-**Live demo:** coming soon (deployment in progress).
-**API docs:** `/api/docs/` (Swagger UI) when running locally.
+**Stack:** Django 5.2, Django REST Framework, PostgreSQL 16, Redis 7, Celery, Docker Compose, Gunicorn, Nginx.
+**Live demo:** [Swagger UI](http://16.192.222.243/api/docs/) on an AWS EC2 instance. It runs over plain HTTP for now (no domain yet), so do not enter real passwords, and the server may be taken offline without notice.
+**API docs:** `/api/docs/` (Swagger UI) and [`docs/openapi.json`](docs/openapi.json).
 
 ## The core problem
 
@@ -36,13 +36,14 @@ models.UniqueConstraint(
 
 A 20-thread test with and without the lock shows what each layer does. Without the lock, 6 of 20 requests reached the database constraint and failed with a raw `IntegrityError`. With the lock, all 19 losing requests were rejected cleanly and none hit the constraint. The data stayed correct in both cases; the lock is what makes the failure clean.
 
-> **Note on performance numbers:** the run above used Django's development server, with the database, Redis, workers and Locust all sharing one laptop. Correctness was verified; the latency figures (median about 2.3 s) are a baseline, not a target. The same test will be repeated against Gunicorn behind Nginx on a VPS, and both results will be listed here.
+> **Note on performance numbers:** the run above used Django's development server, with the database, Redis, workers and Locust all sharing one laptop. Correctness was verified; the latency figures (median about 2.3 s) are a baseline, not a target. The same test has not yet been repeated against the deployed stack (Gunicorn behind Nginx on EC2); those numbers will be added here once measured.
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-    Client --> API[Django + DRF]
+    Client --> Nginx
+    Nginx --> API[Django + DRF on Gunicorn]
     API --> DB[(PostgreSQL)]
     API --> Cache[(Redis cache)]
     API -->|queue| Broker[(Redis broker)]
@@ -52,8 +53,6 @@ flowchart LR
     Worker -->|simulated gateway| Gateway[Signed callback]
     Gateway -->|webhook| API
 ```
-
-Nginx in front of the API is part of the deployment step (planned).
 
 ## Booking flow
 
@@ -73,16 +72,17 @@ Nginx in front of the API is part of the deployment step (planned).
 - **Side effects run after commit.** Emails and cache invalidation use `transaction.on_commit`, so a rolled-back transaction never sends an email or leaves a stale cache.
 - **Late payments are not lost.** If a payment succeeds after the booking already expired, the payment is marked `refund_required` instead of being silently dropped.
 - **Paginated, cached event list.** Upcoming events only, 20 per page. Each page is cached in Redis under a versioned key, so one version bump invalidates every page at once, and pagination links are built per request instead of being cached. Seat availability is never cached, because a stale "available" is worse than a slow page.
-- **Rate limits.** Login: 10 per minute per IP. Booking: 30 per minute per user.
+- **Rate limits.** Login: 10 per minute per IP. Booking: 30 per minute per user. Behind Nginx, the client IP is read from `X-Forwarded-For` with `NUM_PROXIES=1`; Nginx overwrites that header, so a client cannot fake its address to dodge the limits.
 - **No N+1 queries.** Event detail computes availability for all seats in a single annotated query. Tests fail if the number of queries grows with the data.
 - **Ownership returns 404.** Another user's booking or payment looks like a missing one, so the API does not confirm that it exists.
+- **Structured logging.** Logs are JSON on stdout (switchable to plain text with `LOG_JSON`), with business events such as invalid webhook signatures. Rotation is handled by Docker (`json-file`, 10 MB x 5 files per service).
 
 ## API overview
 
 | Method | Path | Notes |
 |---|---|---|
 | POST | `/api/auth/register/` | Creates an attendee |
-| POST | `/api/auth/login/` | JWT access and refresh tokens |
+| POST | `/api/auth/login/` | JWT access (15 min) and refresh (1 day) tokens |
 | POST | `/api/auth/refresh/` | New access token |
 | GET | `/api/auth/me/` | Current user |
 | GET | `/api/events/` | Public, cached, paginated, upcoming events only |
@@ -97,7 +97,7 @@ Nginx in front of the API is part of the deployment step (planned).
 | POST | `/api/payments/webhook/` | Signed, idempotent gateway callback |
 | GET | `/api/health/` | Database check for monitors |
 
-Full interactive documentation: `/api/docs/`.
+Full interactive documentation: `/api/docs/`. A machine-readable spec for client work is in [`docs/openapi.json`](docs/openapi.json).
 
 ## Run it locally
 
@@ -110,16 +110,29 @@ docker compose exec web python manage.py createsuperuser
 
 The API is at `http://localhost:8000`, Swagger at `http://localhost:8000/api/docs/`. In development, "sent" emails are printed in the worker log (`docker compose logs worker`).
 
-Organizer accounts are created from the admin panel by setting the user's role. Public registration always creates attendees.
+Organizer accounts are created by setting a user's role to `organizer` (admin panel or Django shell). Public registration always creates attendees.
 
 ## Production stack
 
-`docker-compose.prod.yml` runs Gunicorn with WhiteNoise for static files, restarts services automatically, binds the app to localhost only, and publishes no database or Redis ports. Secrets come from `.env.prod` (see `.env.prod.example`); the app refuses to start with `DEBUG` off and a `SECRET_KEY` shorter than 32 characters.
+`docker-compose.prod.yml` runs Gunicorn with WhiteNoise for static files, restarts services automatically, binds the app to localhost only, and publishes no database or Redis ports. Nginx (`deploy/nginx.conf`) sits in front as the only public entry point. Secrets come from `.env.prod` (see `.env.prod.example`); the app refuses to start with `DEBUG` off and a `SECRET_KEY` shorter than 32 characters.
 
 ```bash
 cp .env.prod.example .env.prod   # then fill in real secrets
-docker compose -p ticketing_prod -f docker-compose.prod.yml up -d --build
+docker compose -f docker-compose.prod.yml up -d --build
 ```
+
+### Server setup, deploys and backups
+
+All operational steps are scripts in `scripts/`:
+
+| Script | What it does |
+|---|---|
+| `server_setup.sh` | One-time hardening of a fresh Ubuntu 24.04 server: non-root deploy user, SSH keys only, firewall (22/80/443), fail2ban, automatic security updates, swap |
+| `deploy.sh` | Backs up the database, fast-forwards to `origin/main`, rebuilds, waits for the health check, and rolls the code back if the new version is unhealthy |
+| `backup.sh` | `pg_dump` in custom format, verified before it is kept, 14 days of retention (run daily from cron) |
+| `restore_test.sh` | Restores the latest backup into a scratch database and compares it with the live one |
+
+Known limits: a rollback restores the code, not the database (restore the pre-deploy backup by hand after a destructive migration); backups currently live on the same server, so an off-server copy is still needed; `restore_test.sh` compares table counts, not row data.
 
 ## Tests
 
@@ -127,7 +140,7 @@ docker compose -p ticketing_prod -f docker-compose.prod.yml up -d --build
 docker compose exec web pytest
 ```
 
-59 tests cover the booking services and rules, permissions and status codes, the webhook (signature, duplicates, late success), the payment gateway, the cache and its invalidation, pagination, rate limiting, query counts, and two concurrency tests: 20 users racing for one seat, and 8 parallel requests from one user against the per-user limit. GitHub Actions runs the suite against a real PostgreSQL on every push.
+More than 60 tests cover the booking services and rules, permissions and status codes, the webhook (signature, duplicates, late success), the payment gateway, the cache and its invalidation, pagination, rate limiting, client IP handling, logging, query counts, and two concurrency tests: 20 users racing for one seat, and 8 parallel requests from one user against the per-user limit. GitHub Actions runs the suite against a real PostgreSQL and Redis on every push.
 
 ## Load test
 
@@ -151,9 +164,12 @@ About 12 times faster and 3.5 times fewer pages read. The gap grows with table s
 
 - Payments use a simulator; no real payment provider is integrated.
 - A payment that succeeds after its booking expired is marked `refund_required`, but refunds are not processed yet.
-- Latency figures come from the development server; production numbers will be added after deployment.
+- The live demo runs over HTTP without a domain. HTTPS is the next deployment step.
+- Emails are printed to the worker log; no SMTP provider is configured.
+- CORS is not configured yet, so a browser frontend on another origin cannot call the API.
+- Latency figures come from the development server and have not been repeated on the deployed stack.
 - Not built yet: organizer dashboard and reports, cancellation emails, an internal wallet.
 
 ## Roadmap
 
-Next: deploy to a VPS with Nginx, HTTPS and a domain, automatic deployment from CI, structured logging, database backups. Later: organizer dashboard, wallet with a ledger.
+Next: a domain with HTTPS, CORS and a frontend, load test on the deployed server, real email delivery, an off-server copy of the backups. Later: organizer dashboard, refunds, wallet with a ledger.
