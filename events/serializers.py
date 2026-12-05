@@ -22,7 +22,7 @@ class SeatSerializer(serializers.ModelSerializer):
         model = Seat
         fields = ["id", "label", "price", "is_available"]
 
-    def get_is_available(self, obj):
+    def get_is_available(self, obj) -> bool:
         return not obj.is_taken
 
 
@@ -49,9 +49,14 @@ class SeatBulkCreateSerializer(serializers.Serializer):
         child=serializers.RegexField(r"^[A-Za-z]{1,2}$"),
         min_length=1,
         max_length=26,
+        help_text='Row letters, for example ["A", "B"]. rows x per_row is at most 1000.',
     )
-    per_row = serializers.IntegerField(min_value=1, max_value=100)
-    price = serializers.DecimalField(max_digits=8, decimal_places=2, min_value=0)
+    per_row = serializers.IntegerField(
+        min_value=1, max_value=100, help_text="Seats per row, for example 20."
+    )
+    price = serializers.DecimalField(
+        max_digits=8, decimal_places=2, min_value=0, help_text='For example "25.00".'
+    )
 
     def validate(self, attrs):
         attrs["rows"] = [r.upper() for r in attrs["rows"]]

@@ -2,14 +2,17 @@ from django.core.cache import cache
 from django.db import IntegrityError
 from django.db.models import Exists, OuterRef, Prefetch, ProtectedError, Q
 from django.utils import timezone
+from drf_spectacular.utils import extend_schema
 from rest_framework import generics, permissions, status
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
+from config.schema import DetailSerializer
+
 from .cache import EVENT_LIST_TTL, event_list_key
 from .models import Booking, Event, Seat
-from .pagination import EventPagination
+from .pagination import BookingPagination, EventPagination
 from .permissions import IsEventOwner, IsOrganizer
 from .serializers import BookingSerializer, EventDetailSerializer, EventSerializer
 from .services import (
@@ -120,6 +123,15 @@ class BookSeatView(APIView):
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "booking"
 
+    @extend_schema(
+        request=None,
+        responses={
+            201: BookingSerializer,
+            404: DetailSerializer,
+            409: DetailSerializer,
+            429: DetailSerializer,
+        },
+    )
     def post(self, request, seat_id):
         try:
             booking = book_seat(request.user, seat_id)
@@ -152,6 +164,10 @@ class BookSeatView(APIView):
 class CancelBookingView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
+    @extend_schema(
+        request=None,
+        responses={200: BookingSerializer, 404: DetailSerializer, 409: DetailSerializer},
+    )
     def post(self, request, booking_id):
         try:
             booking = cancel_booking(request.user, booking_id)
@@ -170,10 +186,13 @@ class CancelBookingView(APIView):
 class MyBookingsView(generics.ListAPIView):
     serializer_class = BookingSerializer
     permission_classes = [permissions.IsAuthenticated]
+    pagination_class = BookingPagination
 
     def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):  # schema generation has no user
+            return Booking.objects.none()
         return (
             Booking.objects.filter(user=self.request.user)
             .select_related("seat__event")
-            .order_by("-created_at")
+            .order_by("-created_at", "-id")
         )

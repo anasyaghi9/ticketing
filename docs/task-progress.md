@@ -47,3 +47,25 @@ Branch: `task/plan-phases` (starts at `ad96d0e`). Nothing here has been pushed o
 **API changes:** `POST /api/payments/<reference>/pay/` can now return `409` (already submitted, or booking not payable) and `503`.
 
 **Verification:** `pytest`: 89 passed (67 before, 22 new in `tests/test_payment_safety.py`, including threaded races). Migration applied to the dev database.
+
+## Phase 4: security and API improvements
+
+**Done**
+- DRF default permission is now `IsAuthenticated`; public views opt in.
+- Rate limits added: registration 5/min per IP; payment start and submit 20/min per user, combined. The numbers are a technical choice and easy to change.
+- `GET /api/events/my-bookings/` is paginated (20 per page, `page_size` up to 100). **Breaking:** the response was a plain list.
+- Admin: read-only `Payment` and `WebhookEvent`; `Booking` list and filters.
+- With `DEBUG` off, a missing or placeholder `PAYMENT_WEBHOOK_SECRET` now stops startup (it defaulted to a value published in the repository).
+- Payment endpoints returned 500 for a JSON body that is not an object (reproduced in dev); now 400.
+- Password similarity validation now sees the username and email.
+- Removed the duplicated `SecurityMiddleware`.
+- Direct dependencies and `PyJWT` pinned to the versions in the tested image. Transitive dependencies are not pinned.
+- `docs/openapi.json` is now generated from the code, with a drift test. The hand-written `servers` list is gone (the addresses are in `README.md`) so that Swagger UI never defaults to another server.
+
+**Source of findings:** the plan mentions a "previous audit", but no audit report is in the repository. The items above come from reviewing the code.
+
+**Not done, needs a decision or deployment access:** CORS origins, HTTPS, HSTS subdomains/preload (`check --deploy` warns W005 and W021), protection for the public `/admin/` and API docs, refresh token rotation or revocation, dependency vulnerability scan.
+
+**Before deploying:** `.env.prod` must set a private `PAYMENT_WEBHOOK_SECRET` (not inspected).
+
+**Verification:** dev images rebuilt with the pins, `pip check` clean; `check` clean; no missing migrations; `pytest`: 123 passed.

@@ -74,7 +74,8 @@ flowchart LR
 - **One lock order for payments.** Submission and webhook processing lock the booking first, then the payment, so they queue up behind each other and behind cancellation.
 - **Late payments are not lost.** If a payment succeeds after the hold ran out (even before the expiry job has swept it) or after cancellation, the payment is marked `refund_required` instead of being silently dropped.
 - **Paginated, cached event list.** Upcoming events only, 20 per page. Each page is cached in Redis under a versioned key, so one version bump invalidates every page at once, and pagination links are built per request instead of being cached. Seat availability is never cached, because a stale "available" is worse than a slow page.
-- **Rate limits.** Login: 10 per minute per IP. Booking: 30 per minute per user. Behind Nginx, the client IP is read from `X-Forwarded-For` with `NUM_PROXIES=1`; Nginx overwrites that header, so a client cannot fake its address to dodge the limits.
+- **Closed by default.** DRF's default permission is `IsAuthenticated`; public views opt in explicitly.
+- **Rate limits.** Login: 10 per minute per IP. Registration: 5 per minute per IP. Booking: 30 per minute per user. Starting and submitting payments: 20 per minute per user, combined. Behind Nginx, the client IP is read from `X-Forwarded-For` with `NUM_PROXIES=1`; Nginx overwrites that header, so a client cannot fake its address to dodge the limits.
 - **No N+1 queries.** Event detail computes availability for all seats in a single annotated query. Tests fail if the number of queries grows with the data.
 - **Ownership returns 404.** Another user's booking or payment looks like a missing one, so the API does not confirm that it exists.
 - **Structured logging.** Logs are JSON on stdout (switchable to plain text with `LOG_JSON`), with business events such as invalid webhook signatures. Rotation is handled by Docker (`json-file`, 10 MB x 5 files per service).
@@ -93,13 +94,17 @@ flowchart LR
 | POST | `/api/events/<id>/seats/` | Bulk seat creation, for example rows A to J, 20 per row |
 | POST | `/api/events/seats/<id>/book/` | 201, 401, 404 or 409 |
 | POST | `/api/events/bookings/<id>/cancel/` | Owner only |
-| GET | `/api/events/my-bookings/` | Your bookings |
+| GET | `/api/events/my-bookings/` | Your bookings, paginated (`page`, `page_size`) |
 | POST | `/api/payments/` | Start a payment for a pending booking |
 | POST | `/api/payments/<reference>/pay/` | Submit a card to the simulated gateway (202) |
 | POST | `/api/payments/webhook/` | Signed, idempotent gateway callback |
 | GET | `/api/health/` | Database check for monitors |
 
-Full interactive documentation: `/api/docs/`. A machine-readable spec for client work is in [`docs/openapi.json`](docs/openapi.json).
+Full interactive documentation: `/api/docs/`. A machine-readable spec for client work is in [`docs/openapi.json`](docs/openapi.json). It is generated from the code; after an API change run:
+
+```bash
+docker compose exec web python manage.py spectacular --format openapi-json --file docs/openapi.json
+```
 
 ## Run it locally
 
@@ -116,7 +121,9 @@ Organizer accounts are created by setting a user's role to `organizer` (admin pa
 
 ## Production stack
 
-`docker-compose.prod.yml` runs Gunicorn with WhiteNoise for static files, restarts services automatically, binds the app to localhost only, and publishes no database or Redis ports. Nginx (`deploy/nginx.conf`) sits in front as the only public entry point. Secrets come from `.env.prod` (see `.env.prod.example`); the app refuses to start with `DEBUG` off and a `SECRET_KEY` shorter than 32 characters.
+`docker-compose.prod.yml` runs Gunicorn with WhiteNoise for static files, restarts services automatically, binds the app to localhost only, and publishes no database or Redis ports. Nginx (`deploy/nginx.conf`) sits in front as the only public entry point. Secrets come from `.env.prod` (see `.env.prod.example`); with `DEBUG` off the app refuses to start if `SECRET_KEY` is shorter than 32 characters or `PAYMENT_WEBHOOK_SECRET` is missing or left at a public placeholder.
+
+**Before the next deploy:** check that `.env.prod` sets a private `PAYMENT_WEBHOOK_SECRET`. The deploy also applies migration `payments/0003`, and `GET /api/events/my-bookings/` changes from a plain list to a paginated object.
 
 ```bash
 cp .env.prod.example .env.prod   # then fill in real secrets

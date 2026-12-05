@@ -8,6 +8,8 @@ from .serializers import RegisterSerializer, UserSerializer
 class RegisterView(generics.CreateAPIView):
     serializer_class = RegisterSerializer
     permission_classes = [permissions.AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "register"
 
 
 class MeView(generics.RetrieveAPIView):

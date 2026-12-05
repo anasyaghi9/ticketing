@@ -1,8 +1,13 @@
 import re
+from collections.abc import Mapping
 
-from rest_framework import permissions, status
+from drf_spectacular.utils import extend_schema, inline_serializer
+from rest_framework import permissions, serializers, status
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
+
+from config.schema import DetailSerializer
 
 from .models import Payment
 from .services import (
@@ -16,9 +21,26 @@ from .services import (
 
 class PayView(APIView):
     permission_classes = [permissions.IsAuthenticated]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "payment"
 
+    @extend_schema(
+        request=inline_serializer("PayRequest", {"card_number": serializers.RegexField(
+            r"^\d{13,19}$",
+            help_text="Test card 4242424242424242 succeeds; any other card is declined.",
+        )}),
+        responses={
+            202: inline_serializer("PayAccepted", {"status": serializers.CharField()}),
+            400: None,
+            404: DetailSerializer,
+            409: DetailSerializer,
+            429: DetailSerializer,
+            503: DetailSerializer,
+        },
+    )
     def post(self, request, reference):
-        card_number = request.data.get("card_number")
+        data = request.data if isinstance(request.data, Mapping) else {}
+        card_number = data.get("card_number")
         if not isinstance(card_number, str) or not re.fullmatch(r"\d{13,19}", card_number):
             return Response(
                 {"card_number": ["Enter 13 to 19 digits."]},
