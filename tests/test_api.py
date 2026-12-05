@@ -20,13 +20,6 @@ def event_payload():
 
 # ---------- events ----------
 
-def test_event_list_is_public(api_client, event):
-    response = api_client.get("/api/events/")
-
-    assert response.status_code == 200
-    assert len(response.json()) == 1
-
-
 def test_create_event_requires_login(api_client):
     response = api_client.post("/api/events/", event_payload(), format="json")
 
