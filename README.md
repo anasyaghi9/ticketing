@@ -34,7 +34,7 @@ models.UniqueConstraint(
 | Active bookings on the event | exactly 20, one per seat |
 | Seats with more than one active booking | 0 |
 
-A 20-thread test with and without the lock shows what each layer does. Without the lock, 6 of 20 requests reached the database constraint and failed with a raw `IntegrityError`. With the lock, all 19 losing requests were rejected cleanly and none hit the constraint. The data stayed correct in both cases; the lock is what makes the failure clean.
+A 20-thread test with and without the lock (`manage.py race_test`) shows what each layer does. Without the lock, some requests reach the database constraint and fail with a raw `IntegrityError` (6 of 20 in the original run; 11 to 18 in three runs on 2026-12-05). With the lock, all 19 losing requests were rejected cleanly and none hit the constraint. The data stayed correct in both cases; the lock is what makes the failure clean.
 
 > **Note on performance numbers:** the run above used Django's development server, with the database, Redis, workers and Locust all sharing one laptop. Correctness was verified; the latency figures (median about 2.3 s) are a baseline, not a target. The same test has not yet been repeated against the deployed stack (Gunicorn behind Nginx on EC2); those numbers will be added here once measured.
 
@@ -156,6 +156,12 @@ More than 60 tests cover the booking services and rules, permissions and status 
 ```bash
 docker compose exec web python manage.py load_prepare --users 200 --seats 20
 docker compose --profile load run --rm locust
+```
+
+The locked-versus-unlocked demonstration (development only, refuses to run with `DEBUG` off):
+
+```bash
+docker compose exec web python manage.py race_test
 ```
 
 ## Index measurement

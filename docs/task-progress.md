@@ -69,3 +69,18 @@ Branch: `task/plan-phases` (starts at `ad96d0e`). Nothing here has been pushed o
 **Before deploying:** `.env.prod` must set a private `PAYMENT_WEBHOOK_SECRET` (not inspected).
 
 **Verification:** dev images rebuilt with the pins, `pip check` clean; `check` clean; no missing migrations; `pytest`: 123 passed.
+
+## Phase 5: race conditions and performance
+
+**Fixed:** `race_test` created an event starting "now", which `book_seat` rejects, so every thread crashed. It now uses a future event, gives unlocked bookings a hold, reports unexpected errors, cleans up, exits non-zero if an invariant breaks, and refuses to run with `DEBUG` off.
+
+**Verification (ticketing-dev only)**
+- `race_test`, 3 runs: exactly one active booking each time. With the lock, 19 of 19 losers rejected cleanly. Without it, 11, 15 and 18 requests were stopped by the database constraint.
+- Concurrency, payment-safety and race-command tests, 3 repeats: 26 passed each time.
+- Locust (100 users, 30 s, 200 tokens, 20 seats): 251 requests, 0 failures, no 5xx in web logs. Afterwards: 20 active bookings on 20 distinct seats, no seat double booked, no user over the per-event limit.
+
+**Performance caveat:** latency was poor (median 6.9 s, p95 21 s) and worse than the earlier README run (median about 2.3 s, 563 requests). This run used `runserver` on a 3.8 GB WSL machine with little free memory and a second stack running. The cause was not isolated and no baseline run of the old code was made, so a regression is neither shown nor ruled out.
+
+**Not re-run:** the `seed_perf` index measurement (memory pressure on a machine also running another stack).
+
+**Changed files:** `events/management/commands/race_test.py`, `tests/test_race_command.py`, `README.md`. The previous `loadtest/tokens.json` was restored after the run.
