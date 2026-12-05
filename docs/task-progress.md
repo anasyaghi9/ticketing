@@ -27,3 +27,23 @@ Branch: `task/plan-phases` (starts at `ad96d0e`). Nothing here has been pushed o
 - Hold expiry on dev fixtures (event "P2 celery check"): the stale `pending` booking became `expired`; the live hold and the `confirmed` booking were unchanged. Beat sent the task every 60 s.
 
 **Changed files:** this log only. The dev fixtures remain in the dev database.
+
+## Phase 3: payment and booking logic
+
+**Fixed**
+- A pending payment could be submitted repeatedly, queuing several charges. New field `Payment.submitted_at` (migration `payments/0003`) and `submit_payment()`; repeats get `409`.
+- Cards could be charged for cancelled or lapsed bookings. Now `409`.
+- A success webhook confirmed a lapsed hold if the expiry job had not run yet. Now `refund_required`, booking `expired`.
+- A broker error while queuing the confirmation email turned a committed webhook into a 500.
+- A success callback for an already closed payment was ignored silently. Still ignored, now logged as a warning.
+
+**Decisions**
+- A hold is lapsed once `hold_expires_at` has passed, as everywhere else in the code. Consequence: a callback arriving just after the 10 minutes needs a refund even if the seat is still free.
+- A claimed payment is not released by a timeout. If a callback is lost, the user is unblocked when the hold expires and they book again.
+- Failure to hand off to the gateway releases the claim and returns `503`. This is safe for the Celery-based simulator only.
+
+**Needs a business decision (not changed):** what cancelling a paid booking should do. Only a `paid_booking_cancelled` warning was added.
+
+**API changes:** `POST /api/payments/<reference>/pay/` can now return `409` (already submitted, or booking not payable) and `503`.
+
+**Verification:** `pytest`: 89 passed (67 before, 22 new in `tests/test_payment_safety.py`, including threaded races). Migration applied to the dev database.

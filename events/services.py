@@ -85,8 +85,18 @@ def cancel_booking(user, booking_id):
     if booking.status not in ACTIVE:
         raise BookingNotCancellable("Booking is already closed.")
 
+    paid = list(
+        booking.payments.filter(status="succeeded").values_list("id", flat=True)
+    )
+
     booking.status = Booking.Status.CANCELLED
     booking.save(update_fields=["status"])
+    if paid:
+        # No refund policy exists yet: leave the payment as it is, but make it visible.
+        logger.warning(
+            "paid_booking_cancelled",
+            extra={"fields": {"booking_id": booking.id, "payment_ids": paid}},
+        )
     logger.info(
         "booking_cancelled",
         extra={"fields": {"booking_id": booking.id, "user_id": user.id}},

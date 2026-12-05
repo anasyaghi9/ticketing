@@ -70,7 +70,9 @@ flowchart LR
 - **Payment gateway behind an interface.** `PaymentGateway` is a small abstract class, so a real provider can replace the simulator by changing one setting.
 - **Webhook safety.** The signature is an HMAC-SHA256 of the raw request body, compared in constant time. Every webhook carries an `event_id` stored under a unique constraint, so the same webhook delivered twice has no second effect, including Celery retries. The payment row is locked while it is processed.
 - **Side effects run after commit.** Emails and cache invalidation use `transaction.on_commit`, so a rolled-back transaction never sends an email or leaves a stale cache.
-- **Late payments are not lost.** If a payment succeeds after the booking already expired, the payment is marked `refund_required` instead of being silently dropped.
+- **A payment is charged once.** Submitting a card claims the payment (`submitted_at`) under a lock before the gateway is called; a second submission gets `409`. If the request can't be handed to the gateway, the claim is released and the API answers `503`. A booking that is cancelled or whose hold has lapsed can't be paid.
+- **One lock order for payments.** Submission and webhook processing lock the booking first, then the payment, so they queue up behind each other and behind cancellation.
+- **Late payments are not lost.** If a payment succeeds after the hold ran out (even before the expiry job has swept it) or after cancellation, the payment is marked `refund_required` instead of being silently dropped.
 - **Paginated, cached event list.** Upcoming events only, 20 per page. Each page is cached in Redis under a versioned key, so one version bump invalidates every page at once, and pagination links are built per request instead of being cached. Seat availability is never cached, because a stale "available" is worse than a slow page.
 - **Rate limits.** Login: 10 per minute per IP. Booking: 30 per minute per user. Behind Nginx, the client IP is read from `X-Forwarded-For` with `NUM_PROXIES=1`; Nginx overwrites that header, so a client cannot fake its address to dodge the limits.
 - **No N+1 queries.** Event detail computes availability for all seats in a single annotated query. Tests fail if the number of queries grows with the data.
@@ -162,7 +164,8 @@ About 12 times faster and 3.5 times fewer pages read. The gap grows with table s
 
 ## Known limitations
 
-- Payments use a simulator; no real payment provider is integrated.
+- Payments use a simulator; no real payment provider is integrated. A real one would need provider-side idempotency keys.
+- Cancelling an already paid booking frees the seat but leaves the payment `succeeded`. It is logged as `paid_booking_cancelled`; the refund rule is not decided yet.
 - A payment that succeeds after its booking expired is marked `refund_required`, but refunds are not processed yet.
 - The live demo runs over HTTP without a domain. HTTPS is the next deployment step.
 - Emails are printed to the worker log; no SMTP provider is configured.

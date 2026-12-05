@@ -31,6 +31,13 @@ The two file names do not describe their order or content well; they are kept so
 - `book_seat` locks the user row, then the seat row.
 - A hold lasts 10 minutes; a user may hold at most 4 seats per event.
 - At most one `pending` payment per booking; webhook `event_id` is unique.
+- A pending payment is handed to the gateway once (`Payment.submitted_at`). Lock order for payments: booking, then payment.
+- A success callback confirms only a `pending` booking with a live hold; otherwise the payment becomes `refund_required`.
+
+## Open business decisions
+
+- Cancelling a paid (`confirmed`) booking: forbid it, or allow it and mark the payment for refund, with what time limits? Today it is allowed, the payment stays `succeeded`, and `paid_booking_cancelled` is logged.
+- Refund processing for `refund_required` payments is not implemented.
 
 ## Local development
 

@@ -4,8 +4,14 @@ from rest_framework import permissions, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .gateways import get_gateway
 from .models import Payment
+from .services import (
+    BookingNotPayable,
+    PaymentAlreadySubmitted,
+    PaymentNotPending,
+    PaymentSubmissionFailed,
+    submit_payment,
+)
 
 
 class PayView(APIView):
@@ -20,16 +26,16 @@ class PayView(APIView):
             )
 
         try:
-            payment = Payment.objects.get(reference=reference, booking__user=request.user)
+            submit_payment(request.user, reference, card_number)
         except Payment.DoesNotExist:
             return Response(
                 {"detail": "Payment not found."}, status=status.HTTP_404_NOT_FOUND
             )
-
-        if payment.status != Payment.Status.PENDING:
+        except (PaymentNotPending, BookingNotPayable, PaymentAlreadySubmitted) as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_409_CONFLICT)
+        except PaymentSubmissionFailed as exc:
             return Response(
-                {"detail": "Payment is not pending."}, status=status.HTTP_409_CONFLICT
+                {"detail": str(exc)}, status=status.HTTP_503_SERVICE_UNAVAILABLE
             )
 
-        get_gateway().charge(payment, card_number)
         return Response({"status": "processing"}, status=status.HTTP_202_ACCEPTED)

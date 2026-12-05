@@ -10,7 +10,12 @@ from .tasks import deliver_fake_webhook
 class PaymentGateway(ABC):
     @abstractmethod
     def charge(self, payment, card_number):
-        """Start charging the card. The result arrives later through the webhook."""
+        """Start charging the card. The result arrives later through the webhook.
+
+        Raise only if the request was certainly not accepted: the payment then
+        becomes submittable again. A real provider whose outcome can be unknown
+        (for example a timeout) needs its own idempotency key before it is used.
+        """
 
 
 class FakeGateway(PaymentGateway):
