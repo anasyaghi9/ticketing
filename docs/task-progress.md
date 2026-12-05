@@ -84,3 +84,22 @@ Branch: `task/plan-phases` (starts at `ad96d0e`). Nothing here has been pushed o
 **Not re-run:** the `seed_perf` index measurement (memory pressure on a machine also running another stack).
 
 **Changed files:** `events/management/commands/race_test.py`, `tests/test_race_command.py`, `README.md`. The previous `loadtest/tokens.json` was restored after the run.
+
+## Phase 6: final verification
+
+**Found during final review and fixed:** `start_payment` locked the joined seat row after the booking row, the reverse of `book_seat`'s order (deadlock risk). A new test failed before the fix and passes after it. Added direct tests for the start-payment API and the expiry task.
+
+**Verification (ticketing-dev)**
+- `pytest`: 134 passed. `check`: no issues. `makemigrations --check`: no changes. All migrations applied. `pip check`: clean.
+- End-to-end over HTTP with the real worker (before the seat-lock fix): register, login, create event and seats, book, start payment, pay (202), repeat pay (409), callback confirmed the booking, confirmation email printed, cancelling the paid booking logged `paid_booking_cancelled`.
+- Coverage, measured before the last tests were added: 84% of `config`, `events`, `payments`, `users`. Uncovered: `load_prepare` and `seed_perf` commands, and a few error branches (malformed webhook payloads, deleting an event that has bookings).
+
+## Remaining risks and open items
+
+1. **Decision needed:** cancellation of paid bookings, and refund handling for `refund_required`.
+2. A success callback arriving after the 10-minute hold now always needs a refund.
+3. The gateway is simulated. A real one needs provider idempotency keys and handling of unknown outcomes.
+4. Load-test latency was much worse than the earlier README figure and the cause is not isolated (see Phase 5).
+5. Not done: CORS, HTTPS, HSTS options, protection of `/admin/` and API docs, refresh token revocation, dependency vulnerability scan, pinning of transitive dependencies, off-server backups.
+6. The development `SECRET_KEY` is shorter than 32 bytes (JWT warning). `.env` was not changed.
+7. CI has not run on this branch (nothing pushed). Nothing was deployed.

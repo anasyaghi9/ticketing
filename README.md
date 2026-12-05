@@ -96,7 +96,7 @@ flowchart LR
 | POST | `/api/events/bookings/<id>/cancel/` | Owner only |
 | GET | `/api/events/my-bookings/` | Your bookings, paginated (`page`, `page_size`) |
 | POST | `/api/payments/` | Start a payment for a pending booking |
-| POST | `/api/payments/<reference>/pay/` | Submit a card to the simulated gateway (202) |
+| POST | `/api/payments/<reference>/pay/` | Submit a card to the simulated gateway: 202, or 409 if already submitted or not payable, 503 if it could not be queued |
 | POST | `/api/payments/webhook/` | Signed, idempotent gateway callback |
 | GET | `/api/health/` | Database check for monitors |
 
@@ -149,7 +149,7 @@ Known limits: a rollback restores the code, not the database (restore the pre-de
 docker compose exec web pytest
 ```
 
-More than 60 tests cover the booking services and rules, permissions and status codes, the webhook (signature, duplicates, late success), the payment gateway, the cache and its invalidation, pagination, rate limiting, client IP handling, logging, query counts, and two concurrency tests: 20 users racing for one seat, and 8 parallel requests from one user against the per-user limit. GitHub Actions runs the suite against a real PostgreSQL and Redis on every push.
+134 tests (2026-12-05) cover the booking services and rules, permissions and status codes, the webhook (signature, duplicates, late success), double submission of payments, the payment gateway, the cache and its invalidation, pagination, rate limiting, production settings guards, client IP handling, logging, query counts, the OpenAPI file, and threaded race tests for booking, the per-user limit, payments, cancellation and hold expiry. GitHub Actions runs the suite against a real PostgreSQL and Redis on every push.
 
 ## Load test
 

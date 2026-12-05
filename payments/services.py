@@ -46,7 +46,7 @@ def _lock_booking_and_payment(**lookup):
 @transaction.atomic
 def start_payment(user, booking_id):
     booking = (
-        Booking.objects.select_for_update()
+        Booking.objects.select_for_update(of=("self",))  # not the joined seat row
         .select_related("seat")
         .get(id=booking_id, user=user)
     )

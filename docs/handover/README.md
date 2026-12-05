@@ -34,6 +34,12 @@ The two file names do not describe their order or content well; they are kept so
 - A pending payment is handed to the gateway once (`Payment.submitted_at`). Lock order for payments: booking, then payment.
 - A success callback confirms only a `pending` booking with a live hold; otherwise the payment becomes `refund_required`.
 
+## API defaults
+
+- Endpoints require login unless the view opts out.
+- Rate limits: login 10/min and registration 5/min per IP; booking 30/min and payments 20/min per user.
+- Lists (`/api/events/`, `/api/events/my-bookings/`) are paginated.
+
 ## Open business decisions
 
 - Cancelling a paid (`confirmed`) booking: forbid it, or allow it and mark the payment for refund, with what time limits? Today it is allowed, the payment stays `succeeded`, and `paid_booking_cancelled` is logged.
