@@ -116,6 +116,51 @@ def submit_payment(user, reference, card_number):
     return payment
 
 
+def _warn_about_webhook(message, event_id, payment):
+    logger.warning(
+        message,
+        extra={
+            "fields": {
+                "event_id": event_id,
+                "payment_id": payment.id,
+                "payment_status": payment.status,
+            }
+        },
+    )
+
+
+def _apply_success(booking, payment):
+    """Record money received for a payment. The caller holds both row locks.
+
+    Confirms only a booking that is pending, inside its hold and not yet paid.
+    Anything else means the money has to be returned.
+    """
+    hold_is_alive = _hold_is_alive(booking)  # read the clock once
+    already_paid = booking.payments.filter(status=Payment.Status.SUCCEEDED).exists()
+
+    if hold_is_alive and not already_paid:
+        booking.status = Booking.Status.CONFIRMED
+        booking.hold_expires_at = None
+        booking.save(update_fields=["status", "hold_expires_at"])
+        payment.status = Payment.Status.SUCCEEDED
+        # queue the email only after the transaction really committed
+        # robust: a broker outage must not fail a webhook that already committed
+        transaction.on_commit(
+            lambda: send_booking_confirmation.delay(booking.id), robust=True
+        )
+        result = "confirmed"
+    else:
+        if booking.status == Booking.Status.PENDING and not hold_is_alive:
+            # the hold ran out before the expiry job got to it
+            booking.status = Booking.Status.EXPIRED
+            booking.save(update_fields=["status"])
+        payment.status = Payment.Status.REFUND_REQUIRED
+        result = "refund_required"
+
+    payment.save(update_fields=["status"])
+    return result
+
+
 @transaction.atomic
 def process_webhook(event_id, reference, outcome):
     # 1) idempotency: have we seen this event_id before?
@@ -130,52 +175,26 @@ def process_webhook(event_id, reference, outcome):
     # 2) lock booking and payment so concurrent webhooks and cancellations queue up
     booking, payment = _lock_booking_and_payment(reference=reference)
 
-    if payment.status != Payment.Status.PENDING:
-        result = "ignored"
-        if outcome == "succeeded":
-            # the gateway reports money for a payment we already closed
-            logger.warning(
-                "webhook_success_on_closed_payment",
-                extra={
-                    "fields": {
-                        "event_id": event_id,
-                        "payment_id": payment.id,
-                        "payment_status": payment.status,
-                    }
-                },
-            )
+    if outcome == "failed":
+        if payment.status == Payment.Status.PENDING:
+            payment.status = Payment.Status.FAILED
+            payment.save(update_fields=["status"])
+            result = "failed"
+        else:
+            result = "ignored"
+            if payment.status in (Payment.Status.SUCCEEDED, Payment.Status.REFUND_REQUIRED):
+                # the gateway contradicts itself: money was recorded, now "failed"
+                _warn_about_webhook("webhook_failure_on_settled_payment", event_id, payment)
 
-    elif outcome == "failed":
-        payment.status = Payment.Status.FAILED
-        payment.save(update_fields=["status"])
-        result = "failed"
+    elif payment.status in (Payment.Status.SUCCEEDED, Payment.Status.REFUND_REQUIRED):
+        # this money is already accounted for: never change a settled payment
+        result = "ignored"
+        _warn_about_webhook("webhook_success_on_closed_payment", event_id, payment)
 
     else:
-        if _hold_is_alive(booking):
-            booking.status = Booking.Status.CONFIRMED
-            booking.hold_expires_at = None
-            booking.save(update_fields=["status", "hold_expires_at"])
-
-            payment.status = Payment.Status.SUCCEEDED
-
-            # queue the email only after the transaction really committed
-            # robust: a broker outage must not fail a webhook that already committed
-            transaction.on_commit(
-                lambda: send_booking_confirmation.delay(booking.id), robust=True
-            )
-
-            result = "confirmed"
-
-        else:
-            # money arrived but the seat is no longer ours
-            if booking.status == Booking.Status.PENDING:
-                # the hold ran out before the expiry job got to it
-                booking.status = Booking.Status.EXPIRED
-                booking.save(update_fields=["status"])
-            payment.status = Payment.Status.REFUND_REQUIRED
-            result = "refund_required"
-
-        payment.save(update_fields=["status"])
+        if payment.status == Payment.Status.FAILED:
+            _warn_about_webhook("webhook_success_after_failure", event_id, payment)
+        result = _apply_success(booking, payment)
 
     level = (
         logging.WARNING

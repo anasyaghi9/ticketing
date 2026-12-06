@@ -20,6 +20,8 @@ from .services import (
     BookingLimitReached,
     BookingNotCancellable,
     EventNotBookable,
+    PaidBookingNotCancellable,
+    PaymentInProgress,
     SeatNotAvailable,
     book_seat,
     cancel_booking,
@@ -165,6 +167,12 @@ class CancelBookingView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
     @extend_schema(
+        description=(
+            "Cancel your own unpaid booking. A paid booking cannot be cancelled, and "
+            "neither can one whose submitted payment has no result yet (a declined "
+            "payment can). In those cases, and for a closed booking, the answer is 409 "
+            "and nothing changes."
+        ),
         request=None,
         responses={200: BookingSerializer, 404: DetailSerializer, 409: DetailSerializer},
     )
@@ -174,6 +182,16 @@ class CancelBookingView(APIView):
         except Booking.DoesNotExist:
             return Response(
                 {"detail": "Booking not found."}, status=status.HTTP_404_NOT_FOUND
+            )
+        except PaidBookingNotCancellable:
+            return Response(
+                {"detail": "Paid bookings cannot be cancelled."},
+                status=status.HTTP_409_CONFLICT,
+            )
+        except PaymentInProgress:
+            return Response(
+                {"detail": "A payment for this booking is still being processed."},
+                status=status.HTTP_409_CONFLICT,
             )
         except BookingNotCancellable:
             return Response(

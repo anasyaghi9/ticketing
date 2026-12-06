@@ -1,7 +1,10 @@
 from datetime import timedelta
 
+import time
+
 import pytest
 from django.core.cache import cache
+from django.db import connection
 from django.utils import timezone
 from rest_framework.test import APIClient
 
@@ -69,3 +72,29 @@ def event(organizer):
 @pytest.fixture
 def seat(event):
     return Seat.objects.create(event=event, label="A1", price=20)
+
+
+@pytest.fixture
+def wait_until_blocked():
+    """wait(thread): return once another session waits for a lock held by this one.
+
+    Only sessions blocked by the test's own connection count, so an unrelated lock
+    wait cannot end the wait early.
+    """
+
+    def wait(thread, timeout=10):
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT pg_stat_clear_snapshot()")
+                cursor.execute(
+                    "SELECT count(*) FROM pg_stat_activity "
+                    "WHERE datname = current_database() "
+                    "AND pg_backend_pid() = ANY(pg_blocking_pids(pid))"
+                )
+                if cursor.fetchone()[0]:
+                    return
+            thread.join(timeout=0.1)
+        pytest.fail("no other session ever waited for a lock held by this test")
+
+    return wait

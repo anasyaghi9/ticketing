@@ -8,7 +8,12 @@ from django.db import connection
 from django.utils import timezone
 
 from events.models import Booking, Event, Seat
-from events.services import book_seat, cancel_booking, expire_holds
+from events.services import (
+    PaidBookingNotCancellable,
+    book_seat,
+    cancel_booking,
+    expire_holds,
+)
 from payments.gateways import FakeGateway
 from payments.models import Payment
 from payments.services import (
@@ -120,8 +125,9 @@ def test_success_after_cancellation_needs_a_refund(attendee, payment):
     assert booking_of(payment).status == Booking.Status.CANCELLED
 
 
-def test_success_for_a_failed_payment_is_ignored_and_logged(payment, caplog):
-    process_webhook("evt_f", str(payment.reference), "failed")
+def test_a_second_success_for_a_settled_payment_is_ignored_and_logged(payment, caplog):
+    with patch(EMAIL_TASK):
+        process_webhook("evt_f", str(payment.reference), "succeeded")
 
     with caplog.at_level(logging.WARNING, logger="payments.services"):
         result = process_webhook("evt_s", str(payment.reference), "succeeded")
@@ -140,22 +146,6 @@ def test_a_broker_outage_does_not_undo_or_fail_a_confirmation(
 
     assert result == "confirmed"
     assert booking_of(payment).status == Booking.Status.CONFIRMED
-
-
-# ---------- cancelling a paid booking (no refund policy yet) ----------
-
-def test_cancelling_a_paid_booking_is_logged_and_keeps_the_payment_record(
-    attendee, payment, caplog
-):
-    process_webhook("evt_p", str(payment.reference), "succeeded")
-
-    with caplog.at_level(logging.WARNING, logger="events.services"):
-        cancel_booking(attendee, payment.booking_id)
-
-    payment.refresh_from_db()
-    assert "paid_booking_cancelled" in caplog.messages
-    assert payment.status == Payment.Status.SUCCEEDED
-    assert booking_of(payment).status == Booking.Status.CANCELLED
 
 
 # ---------- races (real transactions, real threads) ----------
@@ -232,10 +222,16 @@ def test_webhook_racing_cancellation_ends_consistent(attempt):
 
     booking.refresh_from_db()
     payment.refresh_from_db()
-    assert not any(isinstance(r, Exception) for r in results), results
-    assert booking.status == Booking.Status.CANCELLED
-    # webhook first: paid then cancelled. Cancellation first: money needs returning.
-    assert payment.status in (Payment.Status.SUCCEEDED, Payment.Status.REFUND_REQUIRED)
+    webhook, cancellation = results
+    if webhook == "confirmed":  # paid first: the cancellation must be refused
+        assert isinstance(cancellation, PaidBookingNotCancellable), results
+        assert booking.status == Booking.Status.CONFIRMED
+        assert payment.status == Payment.Status.SUCCEEDED
+    else:  # cancelled first: the money has to go back
+        assert webhook == "refund_required", results
+        assert cancellation == Booking.Status.CANCELLED, results
+        assert booking.status == Booking.Status.CANCELLED
+        assert payment.status == Payment.Status.REFUND_REQUIRED
 
 
 @pytest.mark.django_db(transaction=True)

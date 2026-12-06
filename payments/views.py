@@ -79,7 +79,14 @@ class PaymentWebhookView(APIView):
     @extend_schema(
         description=(
             "Called by the payment gateway only; a frontend must not call this. "
-            "Send the HMAC-SHA256 of the raw body in X-Signature."
+            "Send the HMAC-SHA256 of the raw body in X-Signature. "
+            "A success confirms only a booking that is pending, inside its 10-minute hold "
+            "and not yet paid, even if the same payment was first reported as failed. "
+            "Any other money received becomes refund_required; an expired booking is never "
+            "confirmed, even if the seat is free. A repeated event_id answers duplicate. A "
+            "new event for a succeeded or refund_required payment, or a failure for a "
+            "payment that is not pending, answers ignored. "
+            "Result status: confirmed, failed, refund_required, duplicate or ignored."
         ),
         parameters=[OpenApiParameter("X-Signature", str, OpenApiParameter.HEADER, required=True)],
         request=inline_serializer(
@@ -141,6 +148,7 @@ class PaymentWebhookView(APIView):
         valid = (
             isinstance(event_id, str)
             and 0 < len(event_id) <= 100
+            and "\x00" not in event_id  # PostgreSQL can't store it
             and isinstance(reference, str)
             and outcome in ("succeeded", "failed")
         )
