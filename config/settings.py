@@ -104,6 +104,7 @@ REST_FRAMEWORK = {
     "DEFAULT_THROTTLE_RATES": {
         "login": "10/min",
         "register": "5/min",
+        "refresh": "30/min",
         "booking": "30/min",
         "payment": "20/min",
     },
@@ -200,8 +201,11 @@ if not DEBUG and len(SECRET_KEY) < 32:
     raise ImproperlyConfigured("SECRET_KEY must be at least 32 characters when DEBUG is off.")
 
 # anyone who knows the webhook secret can mark payments as paid
-if not DEBUG and PAYMENT_WEBHOOK_SECRET in ("", "dev-webhook-secret", "CHANGE_ME"):
-    raise ImproperlyConfigured("Set a private PAYMENT_WEBHOOK_SECRET when DEBUG is off.")
+if not DEBUG and len(PAYMENT_WEBHOOK_SECRET) < 32:
+    raise ImproperlyConfigured(
+        "PAYMENT_WEBHOOK_SECRET must be a private value of at least 32 characters "
+        "when DEBUG is off."
+    )
 
 USE_HTTPS = os.environ.get("USE_HTTPS", "False") == "True"
 CSRF_TRUSTED_ORIGINS = [
@@ -213,7 +217,10 @@ if USE_HTTPS:
     SECURE_SSL_REDIRECT = True
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
-    SECURE_HSTS_SECONDS = 3600  # start with one hour; raise it once HTTPS is proven stable
+    # HSTS makes browsers refuse plain http for this host for that long, and it can't
+    # be undone from the server. Start low and raise it step by step (see the handover
+    # notes); only after HTTPS has been proven stable for the whole period.
+    SECURE_HSTS_SECONDS = int(os.environ.get("HSTS_SECONDS", "3600"))
     # internal calls (health check, our own gateway callback) come over plain http
     SECURE_REDIRECT_EXEMPT = [r"^api/health/$", r"^api/payments/webhook/$"]
 

@@ -21,6 +21,11 @@ services:
 
   redis:
     image: redis:7
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
     restart: unless-stopped
     logging: *logging
 
@@ -32,6 +37,10 @@ services:
       gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 3
       --access-logfile - --error-logfile -"
     env_file: .env.prod
+    environment:
+      # Nginx is the only way in and appends the client address: without this every
+      # client would share one rate-limit bucket. It takes precedence over .env.prod.
+      NUM_PROXIES: "1"
     ports:
       - "127.0.0.1:8000:8000"
     restart: unless-stopped
@@ -40,7 +49,7 @@ services:
       db:
         condition: service_healthy
       redis:
-        condition: service_started
+        condition: service_healthy
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health/', timeout=3)"]
       interval: 10s
@@ -66,7 +75,7 @@ services:
     logging: *logging
     depends_on:
       redis:
-        condition: service_started
+        condition: service_healthy
 
 volumes:
   pgdata_prod:

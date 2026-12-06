@@ -1,3 +1,6 @@
+import hashlib
+import hmac
+import json
 import os
 import subprocess
 import sys
@@ -10,10 +13,12 @@ from rest_framework.response import Response
 from rest_framework.test import APIRequestFactory
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
+from rest_framework_simplejwt.tokens import RefreshToken
 
 from events.services import book_seat
 from payments.models import Payment, WebhookEvent
 from payments.services import start_payment
+from payments.tasks import send_booking_confirmation
 from users.models import User
 
 pytestmark = pytest.mark.django_db
@@ -121,6 +126,54 @@ def test_a_password_matching_the_username_is_rejected(api_client):
     assert "password" in response.json()
 
 
+def test_refreshing_a_deleted_users_token_is_401_not_500(api_client, attendee):
+    token = str(RefreshToken.for_user(attendee))
+    attendee.delete()
+
+    response = api_client.post("/api/auth/refresh/", {"refresh": token}, format="json")
+
+    assert response.status_code == 401
+
+
+def test_refreshing_is_rate_limited(api_client, monkeypatch):
+    monkeypatch.setitem(ScopedRateThrottle.THROTTLE_RATES, "refresh", "2/min")
+
+    codes = [api_client.post("/api/auth/refresh/", {}, format="json").status_code for _ in range(3)]
+
+    assert codes == [400, 400, 429]
+
+
+def test_a_valid_refresh_token_still_works(api_client, attendee):
+    token = str(RefreshToken.for_user(attendee))
+
+    response = api_client.post("/api/auth/refresh/", {"refresh": token}, format="json")
+
+    assert response.status_code == 200
+    assert "access" in response.json()
+
+
+def test_a_nul_byte_in_a_signed_webhook_is_400_not_500(api_client):
+    raw = json.dumps(
+        {"event_id": "a\x00b", "reference": str(REFERENCE), "outcome": "succeeded"}
+    ).encode()
+    signature = hmac.new(
+        settings.PAYMENT_WEBHOOK_SECRET.encode(), raw, hashlib.sha256
+    ).hexdigest()
+
+    response = api_client.post(
+        "/api/payments/webhook/", data=raw,
+        content_type="application/json", HTTP_X_SIGNATURE=signature,
+    )
+
+    assert response.status_code == 400
+
+
+def test_the_confirmation_task_keeps_the_email_address_out_of_its_result(attendee, seat):
+    result = send_booking_confirmation(book_seat(attendee, seat.id).id)
+
+    assert attendee.email not in result
+
+
 # ---------- pagination ----------
 
 def test_my_bookings_are_paginated(auth, attendee, event):
@@ -165,7 +218,9 @@ def load_settings(**overrides):
     )
 
 
-@pytest.mark.parametrize("secret", [None, "", "dev-webhook-secret", "CHANGE_ME"])
+@pytest.mark.parametrize(
+    "secret", [None, "", "dev-webhook-secret", "CHANGE_ME", "w" * 31]
+)
 def test_production_refuses_a_public_webhook_secret(secret):
     result = load_settings(PAYMENT_WEBHOOK_SECRET=secret)
 
@@ -173,7 +228,39 @@ def test_production_refuses_a_public_webhook_secret(secret):
     assert "PAYMENT_WEBHOOK_SECRET" in result.stderr
 
 
-def test_production_starts_with_a_private_webhook_secret():
-    result = load_settings(PAYMENT_WEBHOOK_SECRET="w" * 40)
+@pytest.mark.parametrize("length", [32, 40])
+def test_production_starts_with_a_private_webhook_secret(length):
+    result = load_settings(PAYMENT_WEBHOOK_SECRET="w" * length)
 
     assert result.returncode == 0, result.stderr
+
+
+def setting_value(name, **overrides):
+    env = {**os.environ, "DEBUG": "False", "SECRET_KEY": "k" * 50,
+           "PAYMENT_WEBHOOK_SECRET": "w" * 40,
+           "DJANGO_SETTINGS_MODULE": "config.settings", **overrides}
+    env = {key: value for key, value in env.items() if value is not None}
+    result = subprocess.run(
+        [sys.executable, "-c", f"from django.conf import settings; print(settings.{name})"],
+        cwd=settings.BASE_DIR, env=env, capture_output=True, text=True,
+    )
+    assert result.returncode == 0, result.stderr
+    return result.stdout.strip()
+
+
+def test_hsts_starts_at_one_hour_and_can_be_raised_by_setting():
+    assert setting_value("SECURE_HSTS_SECONDS", USE_HTTPS="True") == "3600"
+    assert setting_value("SECURE_HSTS_SECONDS", USE_HTTPS="True", HSTS_SECONDS="86400") == "86400"
+
+
+def test_hsts_is_not_sent_without_https():
+    assert setting_value("SECURE_HSTS_SECONDS", HSTS_SECONDS="86400") == "0"
+
+
+def test_production_compose_tells_the_app_it_is_behind_one_proxy():
+    import yaml
+
+    compose = yaml.safe_load((settings.BASE_DIR / "docker-compose.prod.yml").read_text())
+
+    assert compose["services"]["web"]["environment"]["NUM_PROXIES"] == "1"
+    assert "NUM_PROXIES" not in compose["services"]["worker"].get("environment", {})
