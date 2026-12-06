@@ -31,7 +31,6 @@ AUTH_USER_MODEL = "users.User"
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
-    'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -97,19 +96,37 @@ REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
         "rest_framework_simplejwt.authentication.JWTAuthentication",
     ],
+    # closed by default: a view has to opt in to being public
+    "DEFAULT_PERMISSION_CLASSES": [
+        "rest_framework.permissions.IsAuthenticated",
+    ],
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     "DEFAULT_THROTTLE_RATES": {
         "login": "10/min",
+        "register": "5/min",
+        "refresh": "30/min",
         "booking": "30/min",
+        "payment": "20/min",
     },
     "NUM_PROXIES": int(os.environ.get("NUM_PROXIES", "0")),
 }
 
 SPECTACULAR_SETTINGS = {
     "TITLE": "Event Ticketing API",
-    "DESCRIPTION": "Seat booking with double-booking protection, holds, payments and webhooks.",
+    "DESCRIPTION": (
+        "Seat booking with double-booking protection, holds, payments and webhooks. "
+        "Auth: send 'Authorization: Bearer <access>'. Access lasts 15 minutes; refresh via "
+        "/api/auth/refresh/. Registration always creates an attendee. "
+        "Statuses: booking = pending|confirmed|cancelled|expired. "
+        "Base URL: http://localhost:8000 locally; see README.md for the live demo."
+    ),
     "VERSION": "1.0.0",
     "SERVE_INCLUDE_SCHEMA": False,
+    "ENUM_NAME_OVERRIDES": {
+        "BookingStatusEnum": "events.models.Booking.Status",
+        "PaymentStatusEnum": "payments.models.Payment.Status",
+        "RoleEnum": "users.models.User.Role",
+    },
 }
 
 SIMPLE_JWT = {
@@ -183,6 +200,13 @@ from django.core.exceptions import ImproperlyConfigured  # noqa: E402
 if not DEBUG and len(SECRET_KEY) < 32:
     raise ImproperlyConfigured("SECRET_KEY must be at least 32 characters when DEBUG is off.")
 
+# anyone who knows the webhook secret can mark payments as paid
+if not DEBUG and len(PAYMENT_WEBHOOK_SECRET) < 32:
+    raise ImproperlyConfigured(
+        "PAYMENT_WEBHOOK_SECRET must be a private value of at least 32 characters "
+        "when DEBUG is off."
+    )
+
 USE_HTTPS = os.environ.get("USE_HTTPS", "False") == "True"
 CSRF_TRUSTED_ORIGINS = [
     o for o in os.environ.get("CSRF_TRUSTED_ORIGINS", "").split(",") if o
@@ -193,7 +217,10 @@ if USE_HTTPS:
     SECURE_SSL_REDIRECT = True
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
-    SECURE_HSTS_SECONDS = 3600  # start with one hour; raise it once HTTPS is proven stable
+    # HSTS makes browsers refuse plain http for this host for that long, and it can't
+    # be undone from the server. Start low and raise it step by step (see the handover
+    # notes); only after HTTPS has been proven stable for the whole period.
+    SECURE_HSTS_SECONDS = int(os.environ.get("HSTS_SECONDS", "3600"))
     # internal calls (health check, our own gateway callback) come over plain http
     SECURE_REDIRECT_EXEMPT = [r"^api/health/$", r"^api/payments/webhook/$"]
 

@@ -20,6 +20,8 @@ class Payment(models.Model):
     )
     reference = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     created_at = models.DateTimeField(auto_now_add=True)
+    # set once the charge has been handed to the gateway, so it can't be sent twice
+    submitted_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         constraints = [

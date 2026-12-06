@@ -24,7 +24,7 @@ def send_booking_confirmation(booking_id):
         from_email=None,
         recipient_list=[booking.user.email],
     )
-    return f"sent to {booking.user.email}"
+    return f"confirmation sent for booking {booking.id}"  # ends up in the logs
 
 
 @shared_task(autoretry_for=(OSError,), retry_backoff=True, max_retries=3)

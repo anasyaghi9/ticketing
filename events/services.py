@@ -31,6 +31,14 @@ class BookingNotCancellable(Exception):
     pass
 
 
+class PaidBookingNotCancellable(BookingNotCancellable):
+    pass
+
+
+class PaymentInProgress(BookingNotCancellable):
+    """A card was submitted and the gateway has not reported a result yet."""
+
+
 @transaction.atomic
 def book_seat(user, seat_id):
     get_user_model().objects.select_for_update().get(pk=user.pk)
@@ -84,6 +92,20 @@ def cancel_booking(user, booking_id):
 
     if booking.status not in ACTIVE:
         raise BookingNotCancellable("Booking is already closed.")
+
+    # Business rule: a paid booking cannot be cancelled. The payment flow confirms a
+    # booking only when it is paid; the payment check also covers inconsistent rows.
+    if (
+        booking.status == Booking.Status.CONFIRMED
+        or booking.payments.filter(status="succeeded").exists()
+    ):
+        raise PaidBookingNotCancellable("Paid bookings cannot be cancelled.")
+
+    # Business rule: money may be on its way. Only a definitive result (success or
+    # failure) settles it; a slow or missing callback is not treated as a failure.
+    # Submitting a card also takes this booking lock, so the two cannot interleave.
+    if booking.payments.filter(status="pending", submitted_at__isnull=False).exists():
+        raise PaymentInProgress("A payment for this booking is still being processed.")
 
     booking.status = Booking.Status.CANCELLED
     booking.save(update_fields=["status"])

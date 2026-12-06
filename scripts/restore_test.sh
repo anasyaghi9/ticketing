@@ -1,32 +1,51 @@
 #!/usr/bin/env bash
+# Prove that a backup can be restored, without touching any running database:
+# the dump goes into a throwaway PostgreSQL with no network, held in memory.
+# Usage: restore_test.sh [dump file]   (default: the newest dump in BACKUP_DIR)
 set -euo pipefail
 
-cd "$(dirname "$0")/.."
-
 BACKUP_DIR="${BACKUP_DIR:-$HOME/backups/ticketing}"
-C="docker compose -f docker-compose.prod.yml"
+PG_IMAGE="${PG_IMAGE:-postgres:16}"
 
-PGU=$(grep '^POSTGRES_USER=' .env.prod | cut -d= -f2-)
-PGD=$(grep '^POSTGRES_DB=' .env.prod | cut -d= -f2-)
+if [ $# -ge 1 ]; then
+  FILE="$1"
+else
+  shopt -s nullglob
+  dumps=("$BACKUP_DIR"/ticketing_*.dump)
+  [ ${#dumps[@]} -gt 0 ] || { echo "RESTORE FAILED: no backup found in '$BACKUP_DIR'"; exit 1; }
+  FILE=$(ls -1t "${dumps[@]}" | sed -n 1p)  # sed, not head: no early pipe close
+fi
+[ -f "$FILE" ] && [ -s "$FILE" ] || { echo "RESTORE FAILED: no usable dump at '$FILE'"; exit 1; }
 
-T=restore_test
+NAME="ticketing-restore-test-$$"
+trap 'docker rm -f "$NAME" > /dev/null 2>&1 || true' EXIT
 
-LATEST=$(ls -1t "$BACKUP_DIR"/ticketing_*.dump | head -1)
+docker run -d --name "$NAME" --network none \
+  --tmpfs /var/lib/postgresql/data \
+  -e POSTGRES_HOST_AUTH_METHOD=trust "$PG_IMAGE" > /dev/null
 
-Q="select count(*) from information_schema.tables where table_schema='public'"
+# -h: the temporary server used during initialisation has no TCP listener
+for _ in $(seq 1 60); do
+  docker exec "$NAME" pg_isready -q -h 127.0.0.1 -U postgres && break
+  sleep 1
+done
 
-$C exec -T db psql -U "$PGU" -d postgres \
-  -c "DROP DATABASE IF EXISTS $T" \
-  -c "CREATE DATABASE $T"
+docker exec -i "$NAME" pg_restore -h 127.0.0.1 -U postgres -d postgres \
+  --no-owner --no-privileges --exit-on-error < "$FILE"
 
-$C exec -T db pg_restore -U "$PGU" -d "$T" --no-owner < "$LATEST"
+query() { docker exec "$NAME" psql -h 127.0.0.1 -U postgres -d postgres -tA -v ON_ERROR_STOP=1 -c "$1"; }
+fail() { echo "RESTORE FAILED: $1 ($FILE)"; exit 1; }
 
-SRC=$($C exec -T db psql -U "$PGU" -d "$PGD" -tA -c "$Q")
+[ "$(query 'select count(*) from django_migrations')" -gt 0 ] || fail "no migration history"
 
-DST=$($C exec -T db psql -U "$PGU" -d "$T" -tA -c "$Q")
+for index in unique_active_booking_per_seat one_pending_payment_per_booking; do
+  [ "$(query "select count(*) from pg_indexes where indexname = '$index'")" = 1 ] \
+    || fail "missing index $index"
+done
 
-$C exec -T db psql -U "$PGU" -d postgres -c "DROP DATABASE $T"
+for table in users_user events_event events_seat events_booking payments_payment payments_webhookevent; do
+  rows=$(query "select count(*) from $table") || fail "cannot read $table"
+  echo "  $table: $rows rows"
+done
 
-[ "$SRC" = "$DST" ] && [ "$DST" -gt 0 ] && \
-  echo "RESTORE OK: $DST tables from $LATEST" || \
-  { echo "RESTORE FAILED: src=$SRC restored=$DST"; exit 1; }
+echo "RESTORE OK: $FILE"
