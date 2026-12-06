@@ -4,6 +4,10 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   test:
@@ -41,7 +45,30 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-      - run: pip install -r requirements.txt
+          cache-dependency-path: requirements*.txt
+      - run: pip install -r requirements-dev.txt
       - run: python manage.py check
       - run: python manage.py makemigrations --check --dry-run
+      - run: python manage.py spectacular --validate --fail-on-warn --file /dev/null
+      - run: for f in scripts/*.sh; do bash -n "$f"; done
       - run: pytest
+
+  image:
+    # the production image: builds, has consistent dependencies and no test tools
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t ticketing:ci .
+      - run: docker run --rm ticketing:ci pip check
+      - run: docker run --rm ticketing:ci python -c "import importlib.util, sys; sys.exit(importlib.util.find_spec('pytest') is not None)"
+
+  audit:
+    # separate, so a newly published vulnerability does not hide the test result
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pip-audit
+      - run: pip-audit -r requirements-dev.txt --no-deps --disable-pip

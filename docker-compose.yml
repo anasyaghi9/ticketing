@@ -1,3 +1,8 @@
+x-app-build: &app-build
+  context: .
+  args:
+    INSTALL_DEV: "true"  # the dev stack runs the tests inside these containers
+
 services:
   db:
     image: postgres:16
@@ -13,9 +18,14 @@ services:
 
   redis:
     image: redis:7
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
 
   web:
-    build: .
+    build: *app-build
     command: python manage.py runserver 0.0.0.0:8000
     volumes:
       - .:/app
@@ -26,10 +36,10 @@ services:
       db:
         condition: service_healthy
       redis:
-        condition: service_started
+        condition: service_healthy
 
   worker:
-    build: .
+    build: *app-build
     command: celery -A config worker -l info
     volumes:
       - .:/app
@@ -38,17 +48,17 @@ services:
       db:
         condition: service_healthy
       redis:
-        condition: service_started
+        condition: service_healthy
 
   beat:
-    build: .
+    build: *app-build
     command: celery -A config beat -l info --schedule=/tmp/celerybeat-schedule
     volumes:
       - .:/app
     env_file: .env
     depends_on:
       redis:
-        condition: service_started
+        condition: service_healthy
 
   locust:
     image: locustio/locust
