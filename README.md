@@ -185,7 +185,7 @@ About 12 times faster and 3.5 times fewer pages read. The gap grows with table s
 ## Known limitations
 
 - Payments use a simulator; no real payment provider is integrated. A real one would need provider-side idempotency keys.
-- Payments marked `refund_required` are not refunded automatically; see the manual procedure in the handover notes.
+- Payments marked `refund_required` require manual refund handling outside the application; refunds are not processed automatically.
 - Refresh tokens can't be revoked before they expire (1 day); there is no logout endpoint.
 - A confirmed booking counts toward the 4-seat limit for good, because paid bookings can't be cancelled. Changing that needs a refund or organizer-cancellation policy, which has not been decided.
 - A payment whose callback never arrives stays `pending` and blocks cancelling until the hold expires; nothing marks it failed on its own.
