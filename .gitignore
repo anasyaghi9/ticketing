@@ -1,11 +1,27 @@
+# Environment and secrets
 .env
+.env.*
+!.env.example
+
+# Python
 __pycache__/
-*.pyc
+*.py[cod]
 .venv/
+
+# Load testing
 loadtest/tokens.json
-.env.prod
+
+# Generated files
 staticfiles/
-.env.prod
-staticfiles/
-.env.prod
-staticfiles/
+
+# Claude Code - local only
+CLAUDE.md
+.claude/
+.claude-*/
+
+# Internal handover and planning - local only
+docs/handover/
+docs/task-progress.md
+task-plan.md
+
+!.env.prod.example
