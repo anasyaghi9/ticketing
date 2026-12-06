@@ -1,9 +1,11 @@
 import random
 from datetime import timedelta
 
+from django.conf import settings
 from django.contrib.auth.hashers import make_password
-from django.core.management.base import BaseCommand
-from django.db import connection
+from django.core.management.base import BaseCommand, CommandError
+from django.db import connection, transaction
+from django.db.models import ProtectedError
 from django.utils import timezone
 
 from events.models import Booking, Event, Seat
@@ -23,14 +25,28 @@ class Command(BaseCommand):
         parser.add_argument("--clean", action="store_true", help="delete and stop")
 
     def handle(self, *args, reset=False, clean=False, **options):
-        perf_events = Event.objects.filter(title__startswith="PERF ")
+        if not settings.DEBUG:
+            raise CommandError(
+                "seed_perf deletes and creates test accounts: "
+                "run it with DEBUG on, never in production."
+            )
+
+        # exactly what this command creates: nothing else is ever deleted
+        perf_events = Event.objects.filter(title__regex=r"^PERF [0-9]+$")
         if perf_events.exists():
             if not (reset or clean):
                 self.stdout.write("Perf data already exists. Use --reset or --clean.")
                 return
-            Booking.objects.filter(seat__event__in=perf_events).delete()
-            perf_events.delete()
-            User.objects.filter(username__startswith="perf_").delete()
+            try:
+                with transaction.atomic():  # all or nothing
+                    Booking.objects.filter(seat__event__in=perf_events).delete()
+                    perf_events.delete()
+                    User.objects.filter(username__regex=r"^perf_(org|[0-9]+)$").delete()
+            except ProtectedError:
+                raise CommandError(
+                    "Old perf data has payments and was left in place. "
+                    "Payment records are never deleted automatically."
+                )
             self.stdout.write("Old perf data deleted.")
         if clean:
             return
