@@ -1,19 +1,8 @@
 from django.contrib import admin
 
+from config.admin import ReadOnlyAdmin
+
 from .models import Payment, WebhookEvent
-
-
-class ReadOnlyAdmin(admin.ModelAdmin):
-    """Payment records are written by the payment flow only."""
-
-    def has_add_permission(self, request):
-        return False
-
-    def has_change_permission(self, request, obj=None):
-        return False
-
-    def has_delete_permission(self, request, obj=None):
-        return False
 
 
 @admin.register(Payment)
