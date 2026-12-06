@@ -42,7 +42,7 @@ Branch: `task/plan-phases` (starts at `ad96d0e`). Nothing here has been pushed o
 - A claimed payment is not released by a timeout. If a callback is lost, the user is unblocked when the hold expires and they book again.
 - Failure to hand off to the gateway releases the claim and returns `503`. This is safe for the Celery-based simulator only.
 
-**Needs a business decision (not changed):** what cancelling a paid booking should do. Only a `paid_booking_cancelled` warning was added.
+**Needs a business decision (not changed):** what cancelling a paid booking should do. Only a `paid_booking_cancelled` warning was added. *Resolved later: paid bookings can't be cancelled; that warning no longer exists (see the follow-up sections).*
 
 **API changes:** `POST /api/payments/<reference>/pay/` can now return `409` (already submitted, or booking not payable) and `503`.
 
@@ -96,10 +96,62 @@ Branch: `task/plan-phases` (starts at `ad96d0e`). Nothing here has been pushed o
 
 ## Remaining risks and open items
 
-1. **Decision needed:** cancellation of paid bookings, and refund handling for `refund_required`.
-2. A success callback arriving after the 10-minute hold now always needs a refund.
-3. The gateway is simulated. A real one needs provider idempotency keys and handling of unknown outcomes.
-4. Load-test latency was much worse than the earlier README figure and the cause is not isolated (see Phase 5).
-5. Not done: CORS, HTTPS, HSTS options, protection of `/admin/` and API docs, refresh token revocation, dependency vulnerability scan, pinning of transitive dependencies, off-server backups.
+*Rewritten 2026-12-06: this is the current list. The phase sections above and below record what was true when each was written.*
+
+1. Refunds for `refund_required` payments are manual; there is no "refunded" status.
+2. The gateway is simulated and chosen in `config/settings.py`, so the production stack accepts the test card. A real one needs provider idempotency keys and handling of unknown outcomes.
+3. Latency varies far too much on the shared development machine to compare runs; the earlier slowness was never explained (see the load test table below).
+4. Needs a decision or a real deployment: CORS origins, HTTPS and a higher HSTS value, public `/api/docs/` and `/api/schema/`, refresh token rotation, revocation and logout, an off-server copy of the backups, a real e-mail provider.
+5. A confirmed booking counts toward the 4-seat limit permanently; whether to allow refunds or organizer cancellations is undecided.
 6. The development `SECRET_KEY` is shorter than 32 bytes (JWT warning). `.env` was not changed.
 7. CI has not run on this branch (nothing pushed). Nothing was deployed.
+
+## Follow-up: confirmed business policies
+
+Resolves open item 1 and confirms item 2 of the list above.
+
+- **Paid bookings cannot be cancelled.** `cancel_booking` raises `PaidBookingNotCancellable`; the API answers `409`. The `paid_booking_cancelled` warning from Phase 3 is gone.
+- **Late success never confirms.** Already true for pending payments. Fixed: a success after expiry for a payment first reported as failed was `ignored`; it is now `refund_required`.
+- No schema change and no migration. No data was rewritten.
+- Tests: `tests/test_business_policies.py`; two older tests updated because they asserted the previous cancellation behaviour.
+
+## Review, hardening and deployment readiness (2026-12-05, uncommitted)
+
+**Payments.** A success after a failure confirms a live hold. A second success for a paid booking, and any success for a cancelled booking, becomes `refund_required`. Settled payments are never changed. Tests: `tests/test_payment_edge_cases.py` (13 failed before the change).
+
+**Security and reliability.** Refresh for a deleted user and a NUL byte in a webhook `event_id` returned 500; now 401 and 400. The e-mail address was removed from the Celery task result. `load_prepare` and `seed_perf` refuse to run with `DEBUG` off. Containers run as uid 1000. Redis has a health check. Nginx limits admin login attempts. Indirect dependencies are pinned. `pip-audit` reported no known vulnerabilities. CI token is read-only.
+
+**Load test** (Locust, 100 users, 30 s, 200 tokens, 20 seats, shared WSL machine with a second stack running):
+
+| Run | Requests | Failures | Median | p95 |
+|---|---|---|---|---|
+| `runserver`, after hours idle | 6 | 6 (connection reset) | 9.6 s | 12 s |
+| `runserver`, warmed up | 2602 | 0 | 38 ms | 230 ms |
+| Gunicorn, 3 workers | 539 | 0 | 59 ms | 16 s |
+
+No seat was double booked and no user exceeded the limit; the two successful runs each ended with 20 active bookings on 20 seats. Results vary far too much between runs on this machine to compare with earlier figures, or `runserver` with Gunicorn. The cause of the failed run and of the slow tail was not isolated.
+
+**Backups.** `backup.sh` and `restore_test.sh` were changed and, on 2026-12-05, both completed successfully against the isolated `ticketing-dev` environment only (exit 0; `OK`, then `RESTORE OK`).
+
+- Backup: written to a new, empty temporary folder (mode 700); the dump is 60K, mode 600, and no `.tmp` file was left behind. `pg_restore --list` listed data for 15 tables.
+- Restore: into a temporary PostgreSQL container with no network and in-memory storage, with `pg_restore --exit-on-error`. Migration history and both key unique indexes (`unique_active_booking_per_seat`, `one_pending_payment_per_booking`) were present. Row counts matched the dev database before and after: users 831, events 7, seats 86, bookings 69, payments 3, webhook events 3.
+- Nothing else changed: containers, volumes, the existing backup directory, the dev database and the working tree were identical before and after, and the temporary restore container was removed by the script.
+- **Limits:** compared row counts only, not row contents; failure cases (corrupt dump, interrupted backup) were not tested; the dev database is small and the restore runs in memory, so a larger dump needs enough free RAM. **Production was not accessed: no production backup or restore was run or tested**, and the scripts on the server were not exercised.
+
+**Final verification** (`ticketing-dev`): focused tests 137 passed; full suite 187 passed. `check`: no issues. `makemigrations --check`: no changes. No pending migrations. Schema validates with no warnings and matches `docs/openapi.json`. Worker answers ping with all three tasks registered; Beat runs the expiry task every minute. An HTTP run through the live worker covered a declined and a successful payment, repeat submission (409), the confirmation e-mail task and refusal to cancel the paid booking. `check --deploy` with production flags: W005 and W021 only. Nginx file tested in a temporary container. CI has not run remotely.
+
+## Final review and hardening (2026-12-06, uncommitted)
+
+Resolves every actionable finding of the final code review.
+
+**Business rules.** A submitted payment without a result blocks cancelling (`PaymentInProgress`, `409`); a definitive failure, or a hand-off the gateway never accepted, unblocks it; a timeout or lost callback is not read as a failure. Django admin is read-only for bookings (as for payments and webhook events): no add, change, delete or bulk delete. Tests: `tests/test_cancel_pending_payment.py` (including threaded races of card submission, failure callback and claim against cancellation), `tests/test_admin_rules.py`.
+
+**Security and configuration.** `NUM_PROXIES=1` is set for `web` in `docker-compose.prod.yml`. `PAYMENT_WEBHOOK_SECRET` must be 32 characters or more when `DEBUG` is off. Token refresh is limited to 30/min per IP. `HSTS_SECONDS` (default 3600, only with `USE_HTTPS`); the handover notes say when raising it is safe. HSTS and HTTPS were not enabled.
+
+**Documentation and API.** `/api/auth/refresh/` documents 400, 401 and 429; README, handover notes, OpenAPI and this file were reconciled (the old risk list above was rewritten).
+
+**Reliability.** Warning `webhook_failure_on_settled_payment` for a failure reported after money was recorded. `restore_test.sh` says so when no backup exists. `backup.sh` allows one run at a time (`flock`). `load_prepare` and `seed_perf` delete only the accounts and events they create, all or nothing, and refuse to delete payments. Test helper `wait_until_blocked` is a fixture and only counts sessions blocked by the test. The production image no longer contains `pytest` (`requirements-dev.txt`, build argument `INSTALL_DEV`, set by the dev compose file). CI also builds the production image and audits dependencies. No image-level health check was added: the web service has a compose health check, and one for the worker would slow `deploy.sh --wait` and spawn a Python process every interval.
+
+**Verification** (`ticketing-dev` only): full suite 231 passed; `check` no issues; `makemigrations --check` no changes; no pending migrations; schema validates with no warnings; worker answers ping with its three tasks and Beat is running; `pip check` clean and installed packages equal the two requirements files; `pip-audit` found no known vulnerabilities; `check --deploy` with production flags warns only W005 and W021. Both images were built: the dev image has `pytest`, the production-style image does not, and both run as uid 1000, pass `manage.py check` and can `collectstatic`. Shell scripts pass `bash -n`; workflow and compose files parse. Backup and restore were verified for real on 2026-12-05 (see above); since then only the lock, the empty-folder message and tests changed, covered by `tests/test_scripts.py` with a stand-in for Docker.
+
+**Not run.** The CI workflow (needs GitHub; no push). `backup.sh` and `restore_test.sh` against the real dev database after these last edits. Nginx was last tested on 2026-12-05 and is unchanged since. No load test was repeated. Nothing touched production.
