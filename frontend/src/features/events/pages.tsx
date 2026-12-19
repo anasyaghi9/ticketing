@@ -9,30 +9,30 @@ import { SeatPicker } from '@/components/shared/SeatPicker'
 import { Pagination } from '@/components/shared/Pagination'
 import { EmptyState, ErrorState, InlineAlert, Skeleton } from '@/components/feedback/States'
 import { toast } from '@/components/feedback/Toast'
-import { Button, buttonClass } from '@/components/ui/Button'
+import { Button } from '@/components/ui/Button'
 import { Card, PageHeader, SectionHeader } from '@/components/ui/Card'
 import { getErrorMessage, getStatus } from '@/lib/errors'
 import { formatDateTime, formatPrice } from '@/utils/format'
 import type { Seat } from '@/types/api'
+import { HeroSection } from '@/features/home/HeroSection'
+import { HowItWorks } from '@/features/home/HowItWorks'
+import { Reveal } from '@/components/shared/Motion'
+import { CoverArt } from '@/components/shared/CoverArt'
 
 export function HomePage() {
   const { data, isLoading, isError, error, refetch } = useEvents(1, 6)
   return (
-    <div className="space-y-14">
-      <section className="overflow-hidden rounded-[18px] bg-navy-950 px-6 py-14 text-white sm:px-12 sm:py-20">
-        <p className="text-sm font-medium tracking-widest text-sky-300">DISCOVER · BOOK · EXPERIENCE</p>
-        <h1 className="mt-4 max-w-2xl text-4xl !text-white sm:text-5xl">Find your next night out, and pick the exact seat.</h1>
-        <p className="mt-4 max-w-xl text-lg text-white/75">Browse upcoming events, see live seat availability, hold your seat for ten minutes and pay when you're ready.</p>
-        <Link to="/events" className={buttonClass('primary', 'lg', 'mt-8 !bg-sky-300 !text-navy-950 hover:!bg-white')}>Explore events<ArrowRight className="size-4" aria-hidden /></Link>
-      </section>
-      <section>
-        <SectionHeader title="Upcoming events" actions={<Link to="/events" className="text-sm font-medium text-blue-700 hover:underline">View all</Link>} />
+    <>
+      <HeroSection />
+      <section aria-label="Upcoming events" className="mx-auto w-full max-w-[1280px] px-4 pb-14 pt-6 sm:px-6">
+        <SectionHeader title="Upcoming events" actions={<Link to="/events" className="inline-flex items-center gap-1 text-sm font-semibold text-blue-700 hover:underline">View all<ArrowRight className="size-4" aria-hidden /></Link>} />
         {isError ? <ErrorState message={getErrorMessage(error)} onRetry={() => refetch()} />
           : isLoading ? <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{[0, 1, 2].map((i) => <EventCardSkeleton key={i} />)}</div>
             : data && data.results.length === 0 ? <EmptyState title="No upcoming events yet" description="Check back soon. New events appear here as organizers publish them." />
-              : <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{data?.results.map((e) => <EventCard key={e.id} event={e} />)}</div>}
+              : <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{data?.results.map((e, i) => <Reveal key={e.id} delay={(i % 3) * 90}><EventCard event={e} /></Reveal>)}</div>}
       </section>
-    </div>
+      <HowItWorks />
+    </>
   )
 }
 
@@ -48,16 +48,18 @@ export function EventsPage() {
   return (
     <div>
       <PageHeader title="Events" description="Upcoming events from all organizers." />
-      <div className="relative mb-6 max-w-md">
-        <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden />
-        <input aria-label="Filter the events on this page by title or venue" placeholder="Filter this page by title or venue" value={q} onChange={(e) => setQ(e.target.value)}
-          className="h-10 w-full rounded-[10px] border border-border bg-surface pl-9 pr-3 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/25" />
-        <p className="mt-1.5 text-xs text-muted">Filters only the events loaded on this page.</p>
+      <div className="mb-6 max-w-md">
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden />
+          <input aria-label="Filter the events on this page by title or venue" placeholder="Filter this page by title or venue" value={q} onChange={(e) => setQ(e.target.value)}
+            className="h-11 w-full rounded-full border border-border bg-surface pl-10 pr-4 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/25" />
+        </div>
+        <p className="mt-1.5 pl-4 text-xs text-muted">Filters only the events loaded on this page.</p>
       </div>
       {isError ? <ErrorState message={getErrorMessage(error)} onRetry={() => refetch()} />
         : isLoading ? <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{Array.from({ length: 6 }, (_, i) => <EventCardSkeleton key={i} />)}</div>
           : shown.length === 0 ? <EmptyState title={q ? 'No matches on this page' : 'No upcoming events'} description={q ? 'Try another word, or move to the next page.' : 'Nothing is scheduled right now.'} />
-            : <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{shown.map((e) => <EventCard key={e.id} event={e} />)}</div>}
+            : <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{shown.map((e, i) => <Reveal key={e.id} delay={(i % 3) * 90}><EventCard event={e} /></Reveal>)}</div>}
       {data && <Pagination page={page} count={data.count} pageSize={PAGE_SIZE} onChange={setPage} />}
     </div>
   )
@@ -95,21 +97,21 @@ export function EventDetailPage() {
   return (
     <div className="grid gap-8 lg:grid-cols-[1fr_340px]">
       <div className="space-y-6">
-        <div>
-          <h1 className="text-3xl">{event.title}</h1>
-          <p className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-muted">
+        <PageHeader title={event.title} description={
+          <span className="flex flex-wrap gap-x-6 gap-y-1">
             <span className="flex items-center gap-2"><MapPin className="size-4" aria-hidden />{event.venue}</span>
             <span className="flex items-center gap-2"><CalendarDays className="size-4" aria-hidden />{formatDateTime(event.starts_at)}</span>
-          </p>
-          {event.description && <p className="mt-4 max-w-2xl whitespace-pre-line text-text/85">{event.description}</p>}
-        </div>
+          </span>
+        } />
+        <CoverArt event={event} className="h-48 rounded-[20px] shadow-[0_18px_40px_-18px_rgba(40,80,200,.5)] sm:h-60" />
+        {event.description && <p className="max-w-2xl whitespace-pre-line text-text/85">{event.description}</p>}
         <Card>
           <SectionHeader title="Choose your seat" description={`${availableCount} of ${event.seats.length} seats available. One seat per booking, up to 4 per event.`} />
           {conflict && <div className="mb-4"><InlineAlert tone="warning">{conflict}</InlineAlert></div>}
           <SeatPicker seats={event.seats} selectedId={current?.id ?? null} onSelect={setSelected} />
         </Card>
       </div>
-      <aside className="lg:sticky lg:top-24 lg:self-start">
+      <aside className="lg:sticky lg:top-6 lg:self-start">
         <Card className="space-y-4">
           <h2 className="text-lg">Your seat</h2>
           {current ? (

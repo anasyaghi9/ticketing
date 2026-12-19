@@ -1,0 +1,110 @@
+/* Hero redesign. Tokens and motion adapted from the design kit. */
+.hero {
+  --h-navy-950: #061638;
+  --h-navy-900: #0b1f49;
+  --h-blue-500: #168bff;
+  --h-blue-400: #35bfff;
+  --h-purple-500: #813bff;
+  --h-purple-400: #a14bff;
+  --h-text: #f8faff;
+  --h-muted: #b9c8e5;
+  --h-light: #f4f7fd;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  color: var(--h-text);
+  background: linear-gradient(115deg, #061638 0%, #0b1f49 55%, #101b55 100%);
+}
+.hero-glow { position: absolute; z-index: -1; border-radius: 9999px; pointer-events: none; }
+.hero-glow--blue { background: radial-gradient(ellipse, rgba(22, 139, 255, 0.34), transparent 68%); }
+.hero-glow--purple { background: radial-gradient(ellipse, rgba(129, 59, 255, 0.28), transparent 70%); }
+
+.hero-gradient-blue {
+  background: linear-gradient(90deg, #168bff, #35bfff, #168bff);
+  background-size: 200% auto;
+  animation: shimmer 6s linear infinite;
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.hero-gradient-purple {
+  background: linear-gradient(90deg, #813bff, #b66bff);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.hero-cta { position: relative; overflow: hidden;
+  background: linear-gradient(105deg, #813bff 0%, #426cff 52%, #35bfff 100%);
+  box-shadow: 0 10px 30px -8px rgba(80, 100, 255, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+.hero-cta:hover { transform: translateY(-1px); box-shadow: 0 14px 34px -8px rgba(80, 130, 255, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.3); }
+.hero-cta:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+
+.hero-card {
+  border-radius: 20px;
+  border: 1.5px solid rgba(120, 170, 255, 0.55);
+  box-shadow: 0 18px 40px -12px rgba(5, 10, 40, 0.8), 0 0 28px -6px rgba(70, 120, 255, 0.55);
+  overflow: hidden;
+  background: #0b1f49;
+}
+.hero-card svg { display: block; width: 100%; height: 100%; }
+
+.hero-platform-top { background: radial-gradient(ellipse at 50% 40%, #3b8dff 0%, #1d4fd0 45%, #14308f 100%); box-shadow: 0 0 60px 6px rgba(53, 140, 255, 0.55); }
+.hero-platform-base { background: linear-gradient(180deg, #1a3aa8, #0c1d63); box-shadow: 0 0 40px 2px rgba(60, 90, 255, 0.45); }
+
+@keyframes ticket-float {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(0, -10px, 0); }
+}
+@keyframes card-float {
+  0%, 100% { translate: 0 0; }
+  50% { translate: 0 -6px; }
+}
+@keyframes glow-breathe {
+  0%, 100% { opacity: 0.65; }
+  50% { opacity: 1; }
+}
+.hero-ticket-motion { animation: ticket-in 1s cubic-bezier(0.2, 0.8, 0.2, 1) both 0.2s, ticket-float 6s ease-in-out 1.2s infinite; }
+.hero-card-motion {
+  animation: card-in 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both var(--in, 0.3s), card-float 7s ease-in-out infinite var(--fl, 0s);
+}
+.hero-glow-motion { animation: glow-breathe 5s ease-in-out infinite; }
+
+@keyframes shimmer { to { background-position: 200% center; } }
+@keyframes card-in { from { opacity: 0; scale: 0.82; translate: 0 36px; } to { opacity: 1; scale: 1; translate: 0 0; } }
+@keyframes ticket-in { from { opacity: 0; translate: 0 -60px; scale: 0.9; } to { opacity: 1; translate: 0 0; scale: 1; } }
+@keyframes rise { from { opacity: 0; transform: translate3d(0, 22px, 0); } to { opacity: 1; transform: none; } }
+@keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes twinkle { 0%, 100% { opacity: 0.25; transform: scale(0.8) rotate(0deg); } 50% { opacity: 1; transform: scale(1.15) rotate(18deg); } }
+@keyframes sweep { from { transform: translateX(-120%) skewX(-18deg); } to { transform: translateX(260%) skewX(-18deg); } }
+@keyframes page-in { from { opacity: 0; transform: translate3d(0, 10px, 0); } to { opacity: 1; transform: none; } }
+
+.hero-rise { animation: rise 0.85s cubic-bezier(0.2, 0.8, 0.2, 1) both; animation-delay: calc(var(--i, 0) * 110ms + 60ms); }
+.hero-draw { stroke-dasharray: 1; animation: draw 0.9s ease-out both 0.9s; }
+.twinkle { animation: twinkle 3.4s ease-in-out infinite var(--td, 0s); }
+.hero-par { transform: translate3d(calc(var(--px, 0) * var(--k, 0) * -1px), calc(var(--py, 0) * var(--k, 0) * -1px), 0); transition: transform 0.35s ease-out; pointer-events: none; }
+.hero-cta::after, .btn-shine::after {
+  content: ''; position: absolute; inset: 0 auto 0 0; width: 40%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.35), transparent);
+  transform: translateX(-120%) skewX(-18deg); pointer-events: none;
+}
+.hero-cta:hover::after, .btn-shine:hover::after { animation: sweep 0.8s ease; }
+
+/* Scroll reveal, page transition, cards */
+.reveal { height: 100%; opacity: 0; transform: translate3d(0, 26px, 0); transition: opacity 0.7s ease, transform 0.7s cubic-bezier(0.2, 0.8, 0.2, 1); transition-delay: var(--rd, 0ms); }
+.reveal-in { opacity: 1; transform: none; }
+.page-in { animation: page-in 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.cover-scene { transition: transform 0.9s cubic-bezier(0.2, 0.8, 0.2, 1); transform-origin: 50% 70%; }
+.event-card:hover .cover-scene { transform: scale(1.09); }
+.cover-sheen { background: linear-gradient(115deg, transparent 35%, rgba(255, 255, 255, 0.22) 50%, transparent 65%); transform: translateX(-130%); }
+.event-card:hover .cover-sheen { transition: transform 1s ease; transform: translateX(130%); }
+.step-card { transition: transform 0.3s ease, box-shadow 0.3s ease, border-color 0.3s ease; }
+.step-card:hover { transform: translateY(-4px); border-color: rgba(22, 139, 255, 0.5); box-shadow: 0 18px 36px -14px rgba(40, 80, 200, 0.35); }
+.step-icon { background: linear-gradient(135deg, #813bff, #168bff 60%, #35bfff); box-shadow: 0 10px 22px -8px rgba(80, 100, 255, 0.7); transition: transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.step-card:hover .step-icon { transform: rotate(-8deg) scale(1.08); }
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-ticket-motion, .hero-card-motion, .hero-glow-motion, .hero-rise, .hero-draw, .twinkle, .page-in, .hero-gradient-blue { animation: none; }
+  .hero-draw { stroke-dasharray: none; }
+  .hero-cta, .reveal, .cover-scene, .step-card, .step-icon, .hero-par { transition: none; }
+  .reveal { opacity: 1; transform: none; }
+  .hero-cta::after, .btn-shine::after { display: none; }
+}
+.cover-scene svg { display: block; width: 100%; height: 100%; }
