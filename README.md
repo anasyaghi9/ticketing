@@ -8,7 +8,7 @@ A full-stack event ticketing app: browse events, pick an exact seat on a live se
 
 | | |
 |---|---|
-| **Live site** | https://ticketing-frontend-7ak.pages.dev (Cloudflare Pages) |
+| **Live site** | https://anas-ticketing.pages.dev (Cloudflare Pages) |
 | **API docs** | https://16-192-222-243.sslip.io/api/docs/ (Swagger UI, AWS EC2 behind Caddy HTTPS) |
 | **Frontend** | React, TypeScript, Vite, Tailwind CSS, TanStack Query, Zustand, React Hook Form + Zod, Vitest |
 | **Backend** | Django 5.2, Django REST Framework, PostgreSQL 16, Redis 7, Celery, Docker Compose, Gunicorn, Nginx |
