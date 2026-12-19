@@ -228,4 +228,12 @@ export const ar: Record<string, string> = {
   'This password is entirely numeric.': 'كلمة المرور أرقام فقط.',
   'This password is too short. It must contain at least 8 characters.': 'كلمة المرور قصيرة جداً. يجب أن تتكون من 8 أحرف على الأقل.',
   'The password is too similar to the username.': 'كلمة المرور تشبه اسم المستخدم كثيراً.',
+  'Orchestra on a stage under dramatic spotlights': 'أوركسترا على المسرح تحت أضواء كاشفة',
+  'Crowd at an outdoor music festival in front of the stage': 'حشد في مهرجان موسيقي في الهواء الطلق أمام المسرح',
+  'Speaker presenting on stage at a technology conference': 'متحدثة على المسرح في مؤتمر تقني',
+  'Football match in a packed stadium at night': 'مباراة كرة قدم في ملعب ممتلئ ليلاً',
+  'Silhouettes of three performers in front of red theatre curtains': 'ظلال ثلاثة مؤدّين أمام ستائر مسرح حمراء',
+  'Comedian with a microphone in front of a red curtain': 'ممثل كوميدي يحمل ميكروفوناً أمام ستارة حمراء',
+  'People networking at a business event': 'أشخاص يتواصلون في فعالية أعمال',
+  'Runners in a marathon race on a city street': 'عدّاؤون في سباق ماراثون في شارع بالمدينة',
 }

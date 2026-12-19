@@ -34,3 +34,7 @@ Demo only. A `202` means "accepted for processing", never "paid"; the UI never c
 - Set `VITE_API_BASE_URL=https://<your-https-api-domain>/api` (public value, no secrets).
 - Prerequisites on the backend: an HTTPS API hostname and the Pages origin in `CORS_ALLOWED_ORIGINS`. Pushes to `main` do not deploy automatically in the current setup; trigger a deployment from Cloudflare.
 - Via CLI, once you are logged in to the right account: `npx wrangler pages deploy dist --project-name <your-project>`.
+
+## Event photos
+
+Cover photos for the demo events are in `public/images/events/` and are matched to events by title in `src/features/events/photos.ts` (the API has no image field). Events without a match keep the illustrated cover. Photos are from [Unsplash](https://unsplash.com) (free licence).

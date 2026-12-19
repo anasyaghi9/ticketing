@@ -1,4 +1,7 @@
+import { useState } from 'react'
 import type { EventSummary } from '@/types/api'
+import { eventPhoto } from '@/features/events/photos'
+import { useT } from '@/i18n'
 import { ConcertScene, ConferenceScene, StadiumScene, TheaterScene, Sparkle } from '@/features/home/HeroArt'
 
 type Kind = 'concert' | 'stadium' | 'theater' | 'conference'
@@ -20,11 +23,30 @@ const FOCUS: Record<Kind, number> = { concert: 60, stadium: 72, theater: 46, con
 
 /** Decorative event cover. Original vector art, hidden from assistive tech. */
 export function CoverArt({ event, className = '' }: { event: Pick<EventSummary, 'id' | 'title' | 'description'>; className?: string }) {
+  const { t } = useT()
+  const [photoFailed, setPhotoFailed] = useState(false)
+  const photo = eventPhoto(event.title)
+  if (photo && !photoFailed) {
+    return (
+      <div className={`cover-art cover-photo relative aspect-video overflow-hidden bg-[#061638] ${className}`} data-kind="photo">
+        <img
+          src={photo.src}
+          alt={t(photo.alt)}
+          loading="lazy"
+          decoding="async"
+          onError={() => setPhotoFailed(true)}
+          className="absolute inset-0 size-full object-cover transition-transform duration-500 motion-safe:group-hover:scale-105"
+          style={{ objectPosition: photo.position }}
+        />
+        <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_top,rgba(6,22,56,.55),transparent_45%)]" />
+      </div>
+    )
+  }
   const kind = coverKind(event)
   const hue = HUES[Math.abs(event.id) % HUES.length]
   const Scene = { concert: ConcertScene, stadium: StadiumScene, theater: TheaterScene, conference: ConferenceScene }[kind]
   return (
-    <div className={`cover-art relative overflow-hidden bg-[#061638] ${className}`} aria-hidden data-kind={kind}>
+    <div className={`cover-art relative aspect-video overflow-hidden bg-[#061638] ${className}`} aria-hidden data-kind={kind}>
       <div className="cover-scene absolute inset-0" style={{ filter: `hue-rotate(${hue}deg) saturate(1.1)` }}>
         <div className="absolute left-0 top-1/2 aspect-[300/420] w-full" style={{ transform: `translateY(-${FOCUS[kind]}%)` }}><Scene /></div>
       </div>
