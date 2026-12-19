@@ -1,15 +1,15 @@
-import type { CSSProperties } from 'react'
+import { useEffect, useRef, type CSSProperties, type RefObject } from 'react'
 
 /**
  * Original vector illustrations for the hero. Everything here is decorative
  * (aria-hidden); the real content of the page is the text and the live events list.
  */
 
-const sceneProps = { viewBox: '0 0 300 420', preserveAspectRatio: 'xMidYMid slice', 'aria-hidden': true, focusable: false } as const
+const sp = (align = 'xMidYMid') => ({ viewBox: '0 0 300 420', preserveAspectRatio: `${align} slice`, 'aria-hidden': true, focusable: false }) as const
 
-function ConcertScene() {
+export function ConcertScene({ align = 'xMidYMid' }: { align?: string }) {
   return (
-    <svg {...sceneProps}>
+    <svg {...sp(align)}>
       <defs>
         <linearGradient id="hc-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#1b0b5e" /><stop offset=".55" stopColor="#6a24e0" /><stop offset="1" stopColor="#0c0f45" /></linearGradient>
         <linearGradient id="hc-beam" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#8fe3ff" stopOpacity=".75" /><stop offset="1" stopColor="#8fe3ff" stopOpacity="0" /></linearGradient>
@@ -37,9 +37,9 @@ function ConcertScene() {
   )
 }
 
-function StadiumScene() {
+export function StadiumScene({ align = 'xMidYMax' }: { align?: string }) {
   return (
-    <svg {...sceneProps}>
+    <svg {...sp(align)}>
       <defs>
         <linearGradient id="hs-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#0a1a4d" /><stop offset="1" stopColor="#163a8f" /></linearGradient>
         <linearGradient id="hs-pitch" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#1b8a3a" /><stop offset="1" stopColor="#0d5a24" /></linearGradient>
@@ -87,9 +87,9 @@ function Mask({ x, y, rot, mood }: { x: number; y: number; rot: number; mood: 'h
   )
 }
 
-function TheaterScene() {
+export function TheaterScene({ align = 'xMidYMid' }: { align?: string }) {
   return (
-    <svg {...sceneProps}>
+    <svg {...sp(align)}>
       <defs>
         <linearGradient id="ht-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#3a0710" /><stop offset=".6" stopColor="#b3162c" /><stop offset="1" stopColor="#3d0912" /></linearGradient>
         <linearGradient id="ht-cur" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#5b0b18" /><stop offset=".5" stopColor="#d12236" /><stop offset="1" stopColor="#6a0d1c" /></linearGradient>
@@ -111,9 +111,9 @@ function TheaterScene() {
   )
 }
 
-function ConferenceScene() {
+export function ConferenceScene({ align = 'xMidYMax' }: { align?: string }) {
   return (
-    <svg {...sceneProps}>
+    <svg {...sp(align)}>
       <defs>
         <linearGradient id="hf-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#06194f" /><stop offset=".6" stopColor="#1456e0" /><stop offset="1" stopColor="#0a2a78" /></linearGradient>
         <linearGradient id="hf-beam" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#9fe4ff" stopOpacity=".8" /><stop offset="1" stopColor="#9fe4ff" stopOpacity="0" /></linearGradient>
@@ -191,38 +191,65 @@ function OrbitArt() {
   )
 }
 
+/** Moves the layers a little with the pointer. Off for reduced motion and touch screens. */
+function usePointerParallax(ref: RefObject<HTMLElement | null>) {
+  useEffect(() => {
+    const el = ref.current
+    if (!el || typeof window.matchMedia !== 'function') return
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || !window.matchMedia('(hover: hover)').matches) return
+    let raf = 0
+    const onMove = (e: PointerEvent) => {
+      cancelAnimationFrame(raf)
+      raf = requestAnimationFrame(() => {
+        el.style.setProperty('--px', String(Math.max(-1, Math.min(1, (e.clientX / window.innerWidth - 0.5) * 2))))
+        el.style.setProperty('--py', String(Math.max(-1, Math.min(1, (e.clientY / window.innerHeight - 0.5) * 2))))
+      })
+    }
+    window.addEventListener('pointermove', onMove, { passive: true })
+    return () => { window.removeEventListener('pointermove', onMove); cancelAnimationFrame(raf) }
+  }, [ref])
+}
+
+const layer = (k: number, z: number): { className: string; style: CSSProperties } => ({ className: 'hero-par absolute inset-0', style: { ['--k' as string]: k, zIndex: z } })
+
 /** The right-hand visual cluster: four category cards behind a floating ticket on a glowing platform. */
 export function HeroVisual() {
+  const ref = useRef<HTMLDivElement>(null)
+  usePointerParallax(ref)
+  const back = layer(6, 1), cards = layer(12, 2), orbit = layer(18, 4), ticket = layer(30, 10), front = layer(40, 11)
   return (
-    <div className="relative mx-auto aspect-[1.12/1] w-full max-w-[640px]" aria-hidden>
+    <div ref={ref} className="relative mx-auto aspect-[1.12/1] w-full max-w-[640px]" aria-hidden>
       <div className="hero-glow hero-glow--blue hero-glow-motion left-[8%] top-[18%] h-[70%] w-[90%]" />
       <div className="hero-glow hero-glow--purple hero-glow-motion right-[-6%] top-[0%] h-[60%] w-[60%]" />
 
-      {/* cards */}
-      <div className="hero-card hero-card-motion absolute left-[3%] top-[22%] z-[2] aspect-[300/420] w-[25%] -rotate-[13deg]" style={{ animationDelay: '-1.2s' }}><ConcertScene /></div>
-      <div className="hero-card hero-card-motion absolute left-[28%] top-[4%] z-[3] aspect-[300/420] w-[29%] -rotate-[5deg]"><StadiumScene /></div>
-      <div className="hero-card hero-card-motion absolute left-[57.5%] top-[11%] z-[2] aspect-[300/420] w-[22.5%] rotate-[6deg]" style={{ animationDelay: '-2.4s' }}><TheaterScene /></div>
-      <div className="hero-card hero-card-motion absolute left-[76%] top-[25%] z-[1] aspect-[300/420] w-[21%] rotate-[13deg]" style={{ animationDelay: '-3.4s' }}><ConferenceScene /></div>
+      <div {...back}>
+        <MiniTicket className="absolute left-[1%] top-[5%] w-[9%] -rotate-[32deg]" />
+        <MiniTicket className="absolute right-[1%] top-[12%] w-[8%] rotate-[28deg]" />
+        <Sparkle className="twinkle absolute left-[44%] top-[0%] w-[5%]" />
+        <Sparkle className="twinkle absolute right-[6%] top-[22%] w-[3.5%]" style={{ ['--td' as string]: '-1.5s' }} />
+      </div>
 
-      {/* orbit */}
-      <div className="absolute inset-x-[-3%] top-[26%] z-[4] h-[52%] -rotate-[8deg] opacity-90"><OrbitArt /></div>
+      <div {...cards}>
+        <div className="hero-card hero-card-motion absolute left-[3%] top-[22%] z-[2] aspect-[300/420] w-[25%] -rotate-[13deg]" style={{ ['--in' as string]: '.35s', ['--fl' as string]: '-1.2s' }}><ConcertScene /></div>
+        <div className="hero-card hero-card-motion absolute left-[28%] top-[4%] z-[3] aspect-[300/420] w-[29%] -rotate-[5deg]" style={{ ['--in' as string]: '.5s' }}><StadiumScene /></div>
+        <div className="hero-card hero-card-motion absolute left-[57.5%] top-[11%] z-[2] aspect-[300/420] w-[22.5%] rotate-[6deg]" style={{ ['--in' as string]: '.65s', ['--fl' as string]: '-2.4s' }}><TheaterScene /></div>
+        <div className="hero-card hero-card-motion absolute left-[76%] top-[25%] z-[1] aspect-[300/420] w-[21%] rotate-[13deg]" style={{ ['--in' as string]: '.8s', ['--fl' as string]: '-3.4s' }}><ConferenceScene /></div>
+      </div>
 
-      {/* platform */}
-      <div className="absolute bottom-[0%] left-[16%] z-[5] h-[11%] w-[72%] rounded-[50%] hero-platform-base" />
-      <div className="absolute bottom-[4.5%] left-[20%] z-[6] h-[9.5%] w-[64%] rounded-[50%] hero-platform-top" />
+      <div {...orbit}><div className="absolute inset-x-[-3%] top-[26%] h-[52%] -rotate-[8deg] opacity-90"><OrbitArt /></div></div>
 
-      {/* ticket */}
-      <div className="hero-ticket-motion absolute bottom-[9%] left-[12%] z-10 w-[80%]"><TicketArt /></div>
+      <div {...ticket}>
+        <div className="absolute bottom-[0%] left-[16%] z-[5] h-[11%] w-[72%] rounded-[50%] hero-platform-base" />
+        <div className="absolute bottom-[4.5%] left-[20%] z-[6] h-[9.5%] w-[64%] rounded-[50%] hero-platform-top" />
+        <div className="hero-ticket-motion absolute bottom-[9%] left-[12%] z-10 w-[80%]"><TicketArt /></div>
+      </div>
 
-      {/* decorations */}
-      <MiniTicket className="absolute left-[1%] top-[5%] z-[1] w-[9%] -rotate-[32deg]" />
-      <MiniTicket className="absolute right-[1%] top-[12%] z-[1] w-[8%] rotate-[28deg]" />
-      <MiniTicket className="absolute bottom-[15%] right-[4%] z-[11] w-[9%] -rotate-[30deg]" />
-      <Sparkle className="absolute left-[44%] top-[0%] z-[1] w-[5%]" />
-      <Sparkle className="absolute right-[6%] top-[22%] z-[1] w-[3.5%]" />
-      <Sparkle className="absolute left-[2%] top-[58%] z-[11] w-[4%]" />
-      <Sparkle className="absolute bottom-[3%] right-[2%] z-[11] w-[5%]" />
-      <Sparkle className="absolute bottom-[28%] left-[14%] z-[11] w-[3%]" />
+      <div {...front}>
+        <MiniTicket className="absolute bottom-[15%] right-[4%] w-[9%] -rotate-[30deg]" />
+        <Sparkle className="twinkle absolute left-[2%] top-[58%] w-[4%]" style={{ ['--td' as string]: '-0.7s' }} />
+        <Sparkle className="twinkle absolute bottom-[3%] right-[2%] w-[5%]" style={{ ['--td' as string]: '-2s' }} />
+        <Sparkle className="twinkle absolute bottom-[28%] left-[14%] w-[3%]" style={{ ['--td' as string]: '-1s' }} />
+      </div>
     </div>
   )
 }

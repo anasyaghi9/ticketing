@@ -12,24 +12,24 @@ export function HeroSection() {
 
       <div className="mx-auto grid max-w-[1380px] items-center gap-10 px-4 pb-36 pt-28 sm:px-6 sm:pt-32 lg:grid-cols-[1.02fr_1fr] lg:gap-4 lg:pb-44 lg:pt-36">
         <div className="relative z-10">
-          <p className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.07] px-4 py-2 text-xs font-semibold tracking-[0.14em] text-[var(--h-text)] backdrop-blur sm:text-sm">
+          <p style={{ ["--i" as string]: 0 }} className="hero-rise inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.07] px-4 py-2 text-xs font-semibold tracking-[0.14em] text-[var(--h-text)] backdrop-blur sm:text-sm">
             <CalendarDays className="size-4 text-[var(--h-blue-400)]" aria-hidden />
             DISCOVER • BOOK • ENJOY
           </p>
-          <h1 id="hero-title" className="mt-6 max-w-[16ch] text-[clamp(2.5rem,5.6vw,4.9rem)] font-extrabold leading-[1.04] tracking-tight !text-white">
+          <h1 id="hero-title" style={{ ["--i" as string]: 1 }} className="hero-rise mt-6 max-w-[16ch] text-[clamp(2.5rem,5.6vw,4.9rem)] font-extrabold leading-[1.04] tracking-tight !text-white">
             Find your next <span className="hero-gradient-blue">event</span>, and pick the{' '}
             <span className="relative inline-block">
               <span className="hero-gradient-purple">perfect</span>
               <svg viewBox="0 0 220 16" className="absolute -bottom-2 left-0 h-3 w-full" preserveAspectRatio="none" aria-hidden focusable="false">
-                <path d="M2 12C50 2 130 2 218 8" fill="none" stroke="#813bff" strokeWidth="3.5" strokeLinecap="round" />
+                <path className="hero-draw" pathLength="1" d="M2 12C50 2 130 2 218 8" fill="none" stroke="#813bff" strokeWidth="3.5" strokeLinecap="round" />
               </svg>
             </span>{' '}
             seat.
           </h1>
-          <p className="mt-8 max-w-[34rem] text-base leading-relaxed text-[var(--h-muted)] sm:text-lg">
+          <p style={{ ["--i" as string]: 3 }} className="hero-rise mt-8 max-w-[34rem] text-base leading-relaxed text-[var(--h-muted)] sm:text-lg">
             Browse upcoming events, get your tickets in seconds, and enjoy unforgettable experiences.
           </p>
-          <div className="mt-9">
+          <div style={{ ["--i" as string]: 4 }} className="hero-rise mt-9">
             <Link to="/events" className="hero-cta inline-flex h-14 items-center justify-center gap-2 rounded-full px-8 text-base font-semibold text-white">
               Explore Events<ArrowRight className="size-5" aria-hidden />
             </Link>
