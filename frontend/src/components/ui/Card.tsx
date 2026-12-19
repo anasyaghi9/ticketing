@@ -1,6 +1,7 @@
 import { createContext, useContext, type HTMLAttributes, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { cn } from './cn'
+import { useT } from '@/i18n'
 
 /** The layout's dark page band registers its slot here so a page title can render inside it. */
 export const BandSlotContext = createContext<HTMLElement | null>(null)
@@ -10,6 +11,7 @@ export function Card({ className, ...p }: HTMLAttributes<HTMLDivElement>) {
 }
 
 export function PageHeader({ title, description, actions }: { title: string; description?: ReactNode; actions?: ReactNode }) {
+  useT()
   const slot = useContext(BandSlotContext)
   const inBand = !!slot
   const body = (
@@ -25,11 +27,12 @@ export function PageHeader({ title, description, actions }: { title: string; des
 }
 
 export function SectionHeader({ title, description, actions }: { title: string; description?: string; actions?: ReactNode }) {
+  const { t } = useT()
   return (
     <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
       <div>
-        <h2 className="text-xl">{title}</h2>
-        {description && <p className="mt-1 text-sm text-muted">{description}</p>}
+        <h2 className="text-xl">{t(title)}</h2>
+        {description && <p className="mt-1 text-sm text-muted">{t(description)}</p>}
       </div>
       {actions}
     </div>

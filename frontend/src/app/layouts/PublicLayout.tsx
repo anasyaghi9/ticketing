@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { LogOut, Menu, X } from 'lucide-react'
+import { Languages, LogOut, Menu, X } from 'lucide-react'
 import { useAuthStore } from '@/stores/auth'
 import { useLogout } from '@/features/auth/hooks'
 import { Button, buttonClass } from '@/components/ui/Button'
 import { cn } from '@/components/ui/cn'
 import { ToastViewport } from '@/components/feedback/Toast'
 import { BandSlotContext } from '@/components/ui/Card'
+import { useLang, useT } from '@/i18n'
 import '@/features/home/hero.css'
 
 function BrandMark({ className }: { className?: string }) {
@@ -20,6 +21,8 @@ function BrandMark({ className }: { className?: string }) {
 }
 
 export function PublicLayout() {
+  const { t, lang } = useT()
+  const setLang = useLang((s) => s.setLang)
   const user = useAuthStore((s) => s.user)
   const status = useAuthStore((s) => s.status)
   const logout = useLogout()
@@ -37,17 +40,24 @@ export function PublicLayout() {
   )
   const items = (
     <>
-      <NavLink to="/events" className={link} onClick={close}>Events</NavLink>
-      {user && <NavLink to="/bookings" className={link} onClick={close}>My bookings</NavLink>}
-      {user?.role === 'organizer' && <NavLink to="/organizer" className={link} onClick={close}>Organizer</NavLink>}
-      {user && <NavLink to="/profile" className={link} onClick={close}>Profile</NavLink>}
+      <NavLink to="/events" className={link} onClick={close}>{t('Events')}</NavLink>
+      {user && <NavLink to="/bookings" className={link} onClick={close}>{t('My bookings')}</NavLink>}
+      {user?.role === 'organizer' && <NavLink to="/organizer" className={link} onClick={close}>{t('Organizer')}</NavLink>}
+      {user && <NavLink to="/profile" className={link} onClick={close}>{t('Profile')}</NavLink>}
     </>
+  )
+  const toggleLang = () => setLang(lang === 'ar' ? 'en' : 'ar')
+  const langButton = (
+    <button type="button" onClick={toggleLang} lang={lang === 'ar' ? 'en' : 'ar'} aria-label={t(lang === 'ar' ? 'Switch language to English' : 'Switch language to Arabic')}
+      className="inline-flex h-9 items-center gap-1.5 rounded-full border border-white/15 px-3 text-sm font-medium text-white/90 hover:bg-white/10 hover:text-white">
+      <Languages className="size-4" aria-hidden />{lang === 'ar' ? 'English' : 'العربية'}
+    </button>
   )
   const signOut = () => { logout(); close(); nav('/') }
 
   return (
     <div className="flex min-h-screen flex-col">
-      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-surface focus:px-3 focus:py-2">Skip to content</a>
+      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:start-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-surface focus:px-3 focus:py-2">{t('Skip to content')}</a>
       <header className="absolute inset-x-0 top-0 z-30 px-3 pt-3 sm:px-6 sm:pt-5">
         <div className={cn('mx-auto max-w-[1380px] border border-white/10 bg-[#0b1f49]/55 backdrop-blur-md', open ? 'rounded-3xl' : 'rounded-full')}>
           <div className="mx-auto flex h-16 items-center gap-4 px-4 sm:px-7">
@@ -55,30 +65,32 @@ export function PublicLayout() {
               <BrandMark className="size-8" />
               Ticketing
             </Link>
-            <nav aria-label="Main" className="ml-4 hidden items-center gap-1 md:flex">{items}</nav>
-            <div className="ml-auto hidden items-center gap-2 md:flex">
+            <nav aria-label={t('Main')} className="ms-4 hidden items-center gap-1 md:flex">{items}</nav>
+            <div className="ms-auto hidden items-center gap-2 md:flex">
+              {langButton}
               {status === 'authenticated' ? (
                 <>
                   <span className="text-sm text-white/85">{user?.username}</span>
                   <span className="h-5 w-px bg-white/20" aria-hidden />
-                  <Button variant="ghost" size="sm" className="!text-white hover:!bg-white/10" onClick={signOut}><LogOut className="size-4" aria-hidden />Sign out</Button>
+                  <Button variant="ghost" size="sm" className="!text-white hover:!bg-white/10" onClick={signOut}><LogOut className="size-4 rtl:-scale-x-100" aria-hidden />{t('Sign out')}</Button>
                 </>
               ) : status === 'anonymous' ? (
                 <>
-                  <Link to="/login" className={buttonClass('ghost', 'sm', '!text-white hover:!bg-white/10')}>Sign in</Link>
-                  <Link to="/register" className={buttonClass('primary', 'sm', '!bg-white !bg-none !text-navy-950 hover:!bg-sky-300')}>Create account</Link>
+                  <Link to="/login" className={buttonClass('ghost', 'sm', '!text-white hover:!bg-white/10')}>{t('Sign in')}</Link>
+                  <Link to="/register" className={buttonClass('primary', 'sm', '!bg-white !bg-none !text-navy-950 hover:!bg-sky-300')}>{t('Create account')}</Link>
                 </>
               ) : null}
             </div>
-            <button className="ml-auto rounded-lg p-2 text-white md:hidden" aria-label={open ? 'Close menu' : 'Open menu'} aria-expanded={open} onClick={() => setOpen((o) => !o)}>{open ? <X className="size-5" /> : <Menu className="size-5" />}</button>
+            <button className="ms-auto rounded-lg p-2 text-white md:hidden" aria-label={open ? t('Close menu') : t('Open menu')} aria-expanded={open} onClick={() => setOpen((o) => !o)}>{open ? <X className="size-5" /> : <Menu className="size-5" />}</button>
           </div>
           {open && (
             <div className="border-t border-white/10 px-4 pb-4 pt-2 md:hidden">
-              <nav aria-label="Mobile" className="flex flex-col gap-1">{items}</nav>
-              <div className="mt-3 flex gap-2">
+              <nav aria-label={t('Mobile')} className="flex flex-col gap-1">{items}</nav>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <span className="w-full">{langButton}</span>
                 {status === 'authenticated'
-                  ? <Button variant="outline" className="w-full" onClick={signOut}>Sign out</Button>
-                  : <><Link to="/login" onClick={close} className={buttonClass('outline', 'md', 'flex-1')}>Sign in</Link><Link to="/register" onClick={close} className={buttonClass('primary', 'md', 'flex-1')}>Create account</Link></>}
+                  ? <Button variant="outline" className="w-full" onClick={signOut}>{t('Sign out')}</Button>
+                  : <><Link to="/login" onClick={close} className={buttonClass('outline', 'md', 'flex-1')}>{t('Sign in')}</Link><Link to="/register" onClick={close} className={buttonClass('primary', 'md', 'flex-1')}>{t('Create account')}</Link></>}
               </div>
             </div>
           )}
@@ -97,7 +109,7 @@ export function PublicLayout() {
       <BandSlotContext.Provider value={isHome ? null : slot}>
         <main id="main" className={cn('flex-1', isHome ? 'w-full' : 'mx-auto w-full max-w-[1280px] px-4 pb-10 pt-2 sm:px-6')}><div key={loc.pathname} className="page-in"><Outlet /></div></main>
       </BandSlotContext.Provider>
-      <footer className="bg-[#061638] py-7 text-center text-sm text-[#b9c8e5]">Ticketing: Discover. Book. Experience.</footer>
+      <footer className="bg-[#061638] py-7 text-center text-sm text-[#b9c8e5]">{t('Ticketing: Discover. Book. Experience.')}</footer>
       <ToastViewport />
     </div>
   )

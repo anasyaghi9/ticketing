@@ -1,4 +1,5 @@
 import { useEffect, useRef, type CSSProperties, type RefObject } from 'react'
+import { useT } from '@/i18n'
 
 /**
  * Original vector illustrations for the hero. Everything here is decorative
@@ -155,6 +156,7 @@ function MiniTicket({ className, style }: { className?: string; style?: CSSPrope
 const TICKET_PATH = 'M151 105H749a34 34 0 0 1 34 34v61a28 28 0 0 0 0 56v61a34 34 0 0 1-34 34H151a34 34 0 0 1-34-34v-61a28 28 0 0 0 0-56v-61a34 34 0 0 1 34-34Z'
 
 function TicketArt() {
+  const { t, rtl } = useT()
   return (
     <svg viewBox="60 40 780 450" className="h-auto w-full overflow-visible" aria-hidden focusable="false">
       <defs>
@@ -168,8 +170,8 @@ function TicketArt() {
         <path d={TICKET_PATH} fill="url(#hk-shine)" />
         <path d="M620 120v210" stroke="#5d8eff" strokeOpacity=".7" strokeWidth="3" strokeDasharray="7 10" />
         <path d="M700 205l18 0 6-17 6 17 18 0-14 11 5 17-15-11-15 11 5-17-14-11Z" fill="#b6d8ff" transform="translate(-24 6) scale(1.2) translate(-110 -30)" />
-        <text x="190" y="228" fill="#f8faff" fontFamily="Inter, Arial, sans-serif" fontSize="76" fontWeight="800" letterSpacing="2">TICKET</text>
-        <text x="197" y="282" fill="#35bfff" fontFamily="Inter, Arial, sans-serif" fontSize="25" fontWeight="700" letterSpacing="3">YOUR EVENT AWAITS</text>
+        <text x="190" y="228" fill="#f8faff" fontFamily="Inter, Arial, sans-serif" fontSize="76" fontWeight="800" letterSpacing={rtl ? 0 : 2}>{t('TICKET')}</text>
+        <text x="197" y="282" fill="#35bfff" fontFamily="Inter, Arial, sans-serif" fontSize="25" fontWeight="700" letterSpacing={rtl ? 0 : 3}>{t('YOUR EVENT AWAITS')}</text>
         <path d="M195 308h360" stroke="#4c8dff" strokeOpacity=".35" strokeWidth="2" />
         <circle cx="700" cy="168" r="5" fill="#5bd6ff" /><circle cx="700" cy="296" r="5" fill="#a66bff" />
       </g>
@@ -218,7 +220,7 @@ export function HeroVisual() {
   usePointerParallax(ref)
   const back = layer(6, 1), cards = layer(12, 2), orbit = layer(18, 4), ticket = layer(30, 10), front = layer(40, 11)
   return (
-    <div ref={ref} className="relative mx-auto aspect-[1.12/1] w-full max-w-[640px]" aria-hidden>
+    <div ref={ref} dir="ltr" className="relative mx-auto aspect-[1.12/1] w-full max-w-[640px]" aria-hidden>
       <div className="hero-glow hero-glow--blue hero-glow-motion left-[8%] top-[18%] h-[70%] w-[90%]" />
       <div className="hero-glow hero-glow--purple hero-glow-motion right-[-6%] top-[0%] h-[60%] w-[60%]" />
 
