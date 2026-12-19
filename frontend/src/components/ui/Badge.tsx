@@ -1,4 +1,5 @@
 import { cn } from './cn'
+import { useT } from '@/i18n'
 import type { BookingStatus, PaymentStatus } from '@/types/api'
 
 const tones = {
@@ -18,9 +19,15 @@ const booking: Record<BookingStatus, [string, keyof typeof tones]> = {
   cancelled: ['Cancelled', 'neutral'],
   expired: ['Expired', 'neutral'],
 }
-export const StatusBadge = ({ status }: { status: BookingStatus }) => <Badge tone={booking[status][1]}>{booking[status][0]}</Badge>
+export function StatusBadge({ status }: { status: BookingStatus }) {
+  const { t } = useT()
+  return <Badge tone={booking[status][1]}>{t(booking[status][0])}</Badge>
+}
 
 const payment: Record<PaymentStatus, [string, keyof typeof tones]> = {
   pending: ['Processing', 'warning'], succeeded: ['Succeeded', 'success'], failed: ['Failed', 'danger'], refund_required: ['Refund required', 'danger'],
 }
-export const PaymentBadge = ({ status }: { status: PaymentStatus }) => <Badge tone={payment[status][1]}>{payment[status][0]}</Badge>
+export function PaymentBadge({ status }: { status: PaymentStatus }) {
+  const { t } = useT()
+  return <Badge tone={payment[status][1]}>{t(payment[status][0])}</Badge>
+}

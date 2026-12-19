@@ -1,13 +1,14 @@
 import axios from 'axios'
+import { tr } from '@/i18n'
 
 /** Turns DRF error bodies ({detail}, field errors, lists) and network failures into one readable string. */
-export function getErrorMessage(err: unknown, fallback = 'Something went wrong. Please try again.'): string {
+export function getErrorMessage(err: unknown, fallback = tr('Something went wrong. Please try again.')): string {
   if (axios.isAxiosError(err)) {
-    if (!err.response) return 'Cannot reach the server. Check your connection and try again.'
+    if (!err.response) return tr('Cannot reach the server. Check your connection and try again.')
     const msg = flatten(err.response.data)
     if (msg) return msg
-    if (err.response.status === 429) return 'Too many requests. Please wait a moment and try again.'
-    if (err.response.status >= 500) return 'The server had a problem. Please try again shortly.'
+    if (err.response.status === 429) return tr('Too many requests. Please wait a moment and try again.')
+    if (err.response.status >= 500) return tr('The server had a problem. Please try again shortly.')
     return fallback
   }
   return err instanceof Error && err.message ? err.message : fallback
@@ -15,11 +16,11 @@ export function getErrorMessage(err: unknown, fallback = 'Something went wrong. 
 
 function flatten(data: unknown): string {
   if (!data) return ''
-  if (typeof data === 'string') return data.length < 300 && !data.trim().startsWith('<') ? data : ''
+  if (typeof data === 'string') return data.length < 300 && !data.trim().startsWith('<') ? tr(data) : ''
   if (Array.isArray(data)) return data.map(flatten).filter(Boolean).join(' ')
   if (typeof data === 'object') {
     const d = data as Record<string, unknown>
-    if (typeof d.detail === 'string') return d.detail
+    if (typeof d.detail === 'string') return tr(d.detail)
     return Object.entries(d)
       .map(([k, v]) => {
         const m = flatten(v)
