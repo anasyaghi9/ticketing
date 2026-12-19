@@ -44,11 +44,13 @@ export function EventsPage() {
   return (
     <div>
       <PageHeader title="Events" description="Upcoming events from all organizers." />
-      <div className="relative mb-6 max-w-md">
-        <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden />
-        <input aria-label="Filter the events on this page by title or venue" placeholder="Filter this page by title or venue" value={q} onChange={(e) => setQ(e.target.value)}
-          className="h-10 w-full rounded-[10px] border border-border bg-surface pl-9 pr-3 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/25" />
-        <p className="mt-1.5 text-xs text-muted">Filters only the events loaded on this page.</p>
+      <div className="mb-6 max-w-md">
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden />
+          <input aria-label="Filter the events on this page by title or venue" placeholder="Filter this page by title or venue" value={q} onChange={(e) => setQ(e.target.value)}
+            className="h-11 w-full rounded-full border border-border bg-surface pl-10 pr-4 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/25" />
+        </div>
+        <p className="mt-1.5 pl-4 text-xs text-muted">Filters only the events loaded on this page.</p>
       </div>
       {isError ? <ErrorState message={getErrorMessage(error)} onRetry={() => refetch()} />
         : isLoading ? <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{Array.from({ length: 6 }, (_, i) => <EventCardSkeleton key={i} />)}</div>
@@ -91,21 +93,20 @@ export function EventDetailPage() {
   return (
     <div className="grid gap-8 lg:grid-cols-[1fr_340px]">
       <div className="space-y-6">
-        <div>
-          <h1 className="text-3xl">{event.title}</h1>
-          <p className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-muted">
+        <PageHeader title={event.title} description={
+          <span className="flex flex-wrap gap-x-6 gap-y-1">
             <span className="flex items-center gap-2"><MapPin className="size-4" aria-hidden />{event.venue}</span>
             <span className="flex items-center gap-2"><CalendarDays className="size-4" aria-hidden />{formatDateTime(event.starts_at)}</span>
-          </p>
-          {event.description && <p className="mt-4 max-w-2xl whitespace-pre-line text-text/85">{event.description}</p>}
-        </div>
+          </span>
+        } />
+        {event.description && <p className="max-w-2xl whitespace-pre-line text-text/85">{event.description}</p>}
         <Card>
           <SectionHeader title="Choose your seat" description={`${availableCount} of ${event.seats.length} seats available. One seat per booking, up to 4 per event.`} />
           {conflict && <div className="mb-4"><InlineAlert tone="warning">{conflict}</InlineAlert></div>}
           <SeatPicker seats={event.seats} selectedId={current?.id ?? null} onSelect={setSelected} />
         </Card>
       </div>
-      <aside className="lg:sticky lg:top-24 lg:self-start">
+      <aside className="lg:sticky lg:top-6 lg:self-start">
         <Card className="space-y-4">
           <h2 className="text-lg">Your seat</h2>
           {current ? (

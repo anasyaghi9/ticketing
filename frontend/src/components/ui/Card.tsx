@@ -1,20 +1,29 @@
-import type { HTMLAttributes, ReactNode } from 'react'
+import { createContext, useContext, type HTMLAttributes, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { cn } from './cn'
 
+/** The layout's dark page band registers its slot here so a page title can render inside it. */
+export const BandSlotContext = createContext<HTMLElement | null>(null)
+
 export function Card({ className, ...p }: HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn('rounded-[14px] border border-border bg-surface p-5 shadow-[0_1px_2px_rgba(16,43,80,0.04)]', className)} {...p} />
+  return <div className={cn('rounded-[20px] border border-border bg-surface p-5 shadow-[0_2px_10px_-4px_rgba(11,31,73,0.12)]', className)} {...p} />
 }
-export function PageHeader({ title, description, actions }: { title: string; description?: string; actions?: ReactNode }) {
-  return (
-    <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+
+export function PageHeader({ title, description, actions }: { title: string; description?: ReactNode; actions?: ReactNode }) {
+  const slot = useContext(BandSlotContext)
+  const inBand = !!slot
+  const body = (
+    <div className={cn('flex flex-wrap items-end justify-between gap-4', !inBand && 'mb-8')}>
       <div>
-        <h1 className="text-3xl">{title}</h1>
-        {description && <p className="mt-1.5 max-w-2xl text-muted">{description}</p>}
+        <h1 className={cn('text-3xl font-extrabold tracking-tight sm:text-4xl', inBand && '!text-white')}>{title}</h1>
+        {description && <div className={cn('mt-2 max-w-2xl', inBand ? 'text-[#b9c8e5]' : 'text-muted')}>{description}</div>}
       </div>
       {actions}
     </div>
   )
+  return slot ? createPortal(body, slot) : body
 }
+
 export function SectionHeader({ title, description, actions }: { title: string; description?: string; actions?: ReactNode }) {
   return (
     <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
