@@ -20,6 +20,7 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     
     "rest_framework",
+    "corsheaders",
     "users",
     "events",
     "payments",
@@ -31,6 +32,7 @@ AUTH_USER_MODEL = "users.User"
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
+    "corsheaders.middleware.CorsMiddleware",  # must sit above CommonMiddleware
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -250,3 +252,12 @@ LOGGING = {
     "loggers": {"django.request": {"level": "ERROR"}},
 }
 CELERY_WORKER_HIJACK_ROOT_LOGGER = False
+
+
+# CORS: explicit allowlist of frontend origins, comma separated, e.g.
+# CORS_ALLOWED_ORIGINS=https://app.example.com,https://my-project.pages.dev
+# Empty (the default) means no cross-origin browser access. Never use a wildcard.
+# The API authenticates with a Bearer header, not cookies, so credentials are not enabled.
+CORS_ALLOWED_ORIGINS = [
+    o.strip() for o in os.environ.get("CORS_ALLOWED_ORIGINS", "").split(",") if o.strip()
+]
