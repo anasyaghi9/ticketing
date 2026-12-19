@@ -16,4 +16,13 @@ describe('cover art', () => {
     expect(container.firstElementChild).toHaveAttribute('aria-hidden', 'true')
     expect(container.querySelectorAll('svg').length).toBeGreaterThan(0)
   })
+  it('shows a real photo with alt text for known events and falls back to art otherwise', () => {
+    const { container, rerender } = render(<CoverArt event={ev(1, 'Hamlet at the Grand Theatre')} />)
+    const img = container.querySelector('img')
+    expect(img).toHaveAttribute('src', '/images/events/hamlet-theatre.webp')
+    expect(img?.getAttribute('alt')).toMatch(/theatre curtains/i)
+    rerender(<CoverArt event={ev(99, 'Unknown Gala')} />)
+    expect(container.querySelector('img')).toBeNull()
+    expect(container.querySelectorAll('svg').length).toBeGreaterThan(0)
+  })
 })

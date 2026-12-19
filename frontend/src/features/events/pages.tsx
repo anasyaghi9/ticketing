@@ -107,7 +107,7 @@ export function EventDetailPage() {
             <span className="flex items-center gap-2"><CalendarDays className="size-4" aria-hidden />{formatDateTime(event.starts_at)}</span>
           </span>
         } />
-        <CoverArt event={event} className="h-48 rounded-[20px] shadow-[0_18px_40px_-18px_rgba(40,80,200,.5)] sm:h-60" />
+        <CoverArt event={event} className="max-h-[26rem] w-full rounded-[20px] shadow-[0_18px_40px_-18px_rgba(40,80,200,.5)]" />
         {event.description && <p className="max-w-2xl whitespace-pre-line text-text/85">{event.description}</p>}
         <Card>
           <SectionHeader title="Choose your seat" description={t('{n} of {total} seats available. One seat per booking, up to 4 per event.', { n: availableCount, total: event.seats.length })} />
