@@ -9,30 +9,26 @@ import { SeatPicker } from '@/components/shared/SeatPicker'
 import { Pagination } from '@/components/shared/Pagination'
 import { EmptyState, ErrorState, InlineAlert, Skeleton } from '@/components/feedback/States'
 import { toast } from '@/components/feedback/Toast'
-import { Button, buttonClass } from '@/components/ui/Button'
+import { Button } from '@/components/ui/Button'
 import { Card, PageHeader, SectionHeader } from '@/components/ui/Card'
 import { getErrorMessage, getStatus } from '@/lib/errors'
 import { formatDateTime, formatPrice } from '@/utils/format'
 import type { Seat } from '@/types/api'
+import { HeroSection } from '@/features/home/HeroSection'
 
 export function HomePage() {
   const { data, isLoading, isError, error, refetch } = useEvents(1, 6)
   return (
-    <div className="space-y-14">
-      <section className="overflow-hidden rounded-[18px] bg-navy-950 px-6 py-14 text-white sm:px-12 sm:py-20">
-        <p className="text-sm font-medium tracking-widest text-sky-300">DISCOVER · BOOK · EXPERIENCE</p>
-        <h1 className="mt-4 max-w-2xl text-4xl !text-white sm:text-5xl">Find your next night out, and pick the exact seat.</h1>
-        <p className="mt-4 max-w-xl text-lg text-white/75">Browse upcoming events, see live seat availability, hold your seat for ten minutes and pay when you're ready.</p>
-        <Link to="/events" className={buttonClass('primary', 'lg', 'mt-8 !bg-sky-300 !text-navy-950 hover:!bg-white')}>Explore events<ArrowRight className="size-4" aria-hidden /></Link>
-      </section>
-      <section>
-        <SectionHeader title="Upcoming events" actions={<Link to="/events" className="text-sm font-medium text-blue-700 hover:underline">View all</Link>} />
+    <>
+      <HeroSection />
+      <section aria-label="Upcoming events" className="mx-auto w-full max-w-[1280px] px-4 pb-14 pt-6 sm:px-6">
+        <SectionHeader title="Upcoming events" actions={<Link to="/events" className="inline-flex items-center gap-1 text-sm font-semibold text-blue-700 hover:underline">View all<ArrowRight className="size-4" aria-hidden /></Link>} />
         {isError ? <ErrorState message={getErrorMessage(error)} onRetry={() => refetch()} />
           : isLoading ? <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{[0, 1, 2].map((i) => <EventCardSkeleton key={i} />)}</div>
             : data && data.results.length === 0 ? <EmptyState title="No upcoming events yet" description="Check back soon. New events appear here as organizers publish them." />
               : <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{data?.results.map((e) => <EventCard key={e.id} event={e} />)}</div>}
       </section>
-    </div>
+    </>
   )
 }
 

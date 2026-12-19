@@ -1,0 +1,69 @@
+/* Hero redesign. Tokens and motion adapted from the design kit. */
+.hero {
+  --h-navy-950: #061638;
+  --h-navy-900: #0b1f49;
+  --h-blue-500: #168bff;
+  --h-blue-400: #35bfff;
+  --h-purple-500: #813bff;
+  --h-purple-400: #a14bff;
+  --h-text: #f8faff;
+  --h-muted: #b9c8e5;
+  --h-light: #f4f7fd;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  color: var(--h-text);
+  background: linear-gradient(115deg, #061638 0%, #0b1f49 55%, #101b55 100%);
+}
+.hero-glow { position: absolute; z-index: -1; border-radius: 9999px; pointer-events: none; }
+.hero-glow--blue { background: radial-gradient(ellipse, rgba(22, 139, 255, 0.34), transparent 68%); }
+.hero-glow--purple { background: radial-gradient(ellipse, rgba(129, 59, 255, 0.28), transparent 70%); }
+
+.hero-gradient-blue {
+  background: linear-gradient(90deg, #168bff, #35bfff);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.hero-gradient-purple {
+  background: linear-gradient(90deg, #813bff, #b66bff);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.hero-cta {
+  background: linear-gradient(105deg, #813bff 0%, #426cff 52%, #35bfff 100%);
+  box-shadow: 0 10px 30px -8px rgba(80, 100, 255, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+.hero-cta:hover { transform: translateY(-1px); box-shadow: 0 14px 34px -8px rgba(80, 130, 255, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.3); }
+.hero-cta:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+
+.hero-card {
+  border-radius: 20px;
+  border: 1.5px solid rgba(120, 170, 255, 0.55);
+  box-shadow: 0 18px 40px -12px rgba(5, 10, 40, 0.8), 0 0 28px -6px rgba(70, 120, 255, 0.55);
+  overflow: hidden;
+  background: #0b1f49;
+}
+.hero-card svg { display: block; width: 100%; height: 100%; }
+
+.hero-platform-top { background: radial-gradient(ellipse at 50% 40%, #3b8dff 0%, #1d4fd0 45%, #14308f 100%); box-shadow: 0 0 60px 6px rgba(53, 140, 255, 0.55); }
+.hero-platform-base { background: linear-gradient(180deg, #1a3aa8, #0c1d63); box-shadow: 0 0 40px 2px rgba(60, 90, 255, 0.45); }
+
+@keyframes ticket-float {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(0, -10px, 0); }
+}
+@keyframes card-float {
+  0%, 100% { translate: 0 0; }
+  50% { translate: 0 -6px; }
+}
+@keyframes glow-breathe {
+  0%, 100% { opacity: 0.65; }
+  50% { opacity: 1; }
+}
+.hero-ticket-motion { animation: ticket-float 6s ease-in-out infinite; }
+.hero-card-motion { animation: card-float 7s ease-in-out infinite; }
+.hero-glow-motion { animation: glow-breathe 5s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-ticket-motion, .hero-card-motion, .hero-glow-motion { animation: none; }
+  .hero-cta { transition: none; }
+}
