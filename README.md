@@ -1,12 +1,64 @@
-# Event Ticketing API
+# Event Ticketing
 
 [![CI](https://github.com/anasyaghi9/ticketing/actions/workflows/ci.yml/badge.svg)](https://github.com/anasyaghi9/ticketing/actions/workflows/ci.yml)
 
-A backend for selling tickets to events, built around one hard problem: **many people trying to book the same seat at the same moment, with no double booking.**
+A full-stack event ticketing app: browse events, pick an exact seat on a live seat map, hold it for 10 minutes and pay. The backend is built around one hard problem: **many people trying to book the same seat at the same moment, with no double booking.**
 
-**Stack:** Django 5.2, Django REST Framework, PostgreSQL 16, Redis 7, Celery, Docker Compose, Gunicorn, Nginx.
-**Live demo:** [Swagger UI](http://16.192.222.243/api/docs/) on an AWS EC2 instance. It runs over plain HTTP for now (no domain yet), so do not enter real passwords, and the server may be taken offline without notice.
-**API docs:** `/api/docs/` (Swagger UI) and [`docs/openapi.json`](docs/openapi.json).
+![Home page](docs/screenshots/home.jpg)
+
+| | |
+|---|---|
+| **Live site** | https://ticketing-frontend-7ak.pages.dev (Cloudflare Pages) |
+| **API docs** | https://16-192-222-243.sslip.io/api/docs/ (Swagger UI, AWS EC2 behind Caddy HTTPS) |
+| **Frontend** | React, TypeScript, Vite, Tailwind CSS, TanStack Query, Zustand, React Hook Form + Zod, Vitest |
+| **Backend** | Django 5.2, Django REST Framework, PostgreSQL 16, Redis 7, Celery, Docker Compose, Gunicorn, Nginx |
+
+> This is a portfolio project. **Payments are simulated** (test card `4242 4242 4242 4242` succeeds, any other card is declined) and no real money moves. The demo server may be taken offline without notice, so do not enter real passwords or card numbers.
+
+## Screenshots
+
+| Events | Event with seat map |
+|---|---|
+| ![Events](docs/screenshots/events.jpg) | ![Event detail](docs/screenshots/event-detail.jpg) |
+
+| Organizer | Mobile |
+|---|---|
+| ![Organizer](docs/screenshots/organizer.jpg) | <img src="docs/screenshots/mobile.jpg" alt="Mobile home" width="240"> |
+
+Screenshots come from the frontend's built-in preview mode (sample data, no backend needed).
+
+## What you can do
+
+- **Everyone:** browse upcoming events and see which seats are free in real time.
+- **Attendees:** sign up, hold one seat (10 minutes), pay from *My bookings* with a live countdown, or cancel an unpaid hold.
+- **Organizers:** create and edit events, add seats in bulk (for example rows A to J, 20 per row).
+
+## Repository layout
+
+| Folder | What is in it |
+|---|---|
+| `frontend/` | The web app. See [`frontend/README.md`](frontend/README.md) for setup, auth model and the list of API gaps. |
+| `events/`, `payments/`, `users/`, `config/` | The Django API: models, services, views, Celery tasks. |
+| `deploy/`, `docker-compose*.yml` | Production stack. |
+| `scripts/seed_demo.py` | Adds a few demo events with seats (additive, never deletes). |
+| `docs/` | OpenAPI spec and screenshots. |
+
+## Run it locally
+
+Backend: see [Run it locally (backend)](#run-it-locally-backend) below. Frontend:
+
+```bash
+cd frontend
+cp .env.example .env     # VITE_API_BASE_URL=http://localhost:8000/api
+npm ci
+npm run dev              # http://localhost:5173
+```
+
+To try the UI without a backend, build with `VITE_PREVIEW=1` (sample data, in-memory router).
+
+---
+
+# Backend
 
 ## The core problem
 
@@ -108,7 +160,7 @@ Full interactive documentation: `/api/docs/`. A machine-readable spec for client
 docker compose exec web python manage.py spectacular --format openapi-json --file docs/openapi.json
 ```
 
-## Run it locally
+## Run it locally (backend)
 
 ```bash
 cp .env.example .env

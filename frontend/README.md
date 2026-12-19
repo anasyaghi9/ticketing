@@ -13,7 +13,7 @@ cp .env.example .env        # VITE_API_BASE_URL=http://localhost:8000/api
 npm ci
 npm run dev                 # http://localhost:5173
 ```
-The backend has no CORS yet. For local work set `VITE_API_BASE_URL=/api`; the dev and preview servers proxy `/api` to `http://localhost:8000`.
+The backend now supports CORS through `CORS_ALLOWED_ORIGINS`, but for local work the simplest option is `VITE_API_BASE_URL=/api`: the dev and preview servers proxy `/api` to `http://localhost:8000`, so the browser sees one origin.
 
 ## Quality gates
 ```bash
@@ -29,5 +29,5 @@ Demo only. A `202` means "accepted for processing", never "paid"; the UI never c
 ## Deploy to Cloudflare Pages
 - Build command: `npm ci && npm run build`, output directory: `dist`, SPA fallback: `public/_redirects`.
 - Set `VITE_API_BASE_URL=https://<your-https-api-domain>/api` (public value, no secrets).
-- Prerequisites on the backend: HTTPS API hostname + CORS allowlist for the Pages origin.
+- Prerequisites on the backend: an HTTPS API hostname and the Pages origin in `CORS_ALLOWED_ORIGINS`. Pushes to `main` do not deploy automatically in the current setup; trigger a deployment from Cloudflare.
 - Via CLI, once you are logged in to the right account: `npx wrangler pages deploy dist --project-name <your-project>`.
