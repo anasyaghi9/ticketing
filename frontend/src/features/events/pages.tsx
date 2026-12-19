@@ -15,6 +15,9 @@ import { getErrorMessage, getStatus } from '@/lib/errors'
 import { formatDateTime, formatPrice } from '@/utils/format'
 import type { Seat } from '@/types/api'
 import { HeroSection } from '@/features/home/HeroSection'
+import { HowItWorks } from '@/features/home/HowItWorks'
+import { Reveal } from '@/components/shared/Motion'
+import { CoverArt } from '@/components/shared/CoverArt'
 
 export function HomePage() {
   const { data, isLoading, isError, error, refetch } = useEvents(1, 6)
@@ -26,8 +29,9 @@ export function HomePage() {
         {isError ? <ErrorState message={getErrorMessage(error)} onRetry={() => refetch()} />
           : isLoading ? <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{[0, 1, 2].map((i) => <EventCardSkeleton key={i} />)}</div>
             : data && data.results.length === 0 ? <EmptyState title="No upcoming events yet" description="Check back soon. New events appear here as organizers publish them." />
-              : <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{data?.results.map((e) => <EventCard key={e.id} event={e} />)}</div>}
+              : <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{data?.results.map((e, i) => <Reveal key={e.id} delay={(i % 3) * 90}><EventCard event={e} /></Reveal>)}</div>}
       </section>
+      <HowItWorks />
     </>
   )
 }
@@ -55,7 +59,7 @@ export function EventsPage() {
       {isError ? <ErrorState message={getErrorMessage(error)} onRetry={() => refetch()} />
         : isLoading ? <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{Array.from({ length: 6 }, (_, i) => <EventCardSkeleton key={i} />)}</div>
           : shown.length === 0 ? <EmptyState title={q ? 'No matches on this page' : 'No upcoming events'} description={q ? 'Try another word, or move to the next page.' : 'Nothing is scheduled right now.'} />
-            : <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{shown.map((e) => <EventCard key={e.id} event={e} />)}</div>}
+            : <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{shown.map((e, i) => <Reveal key={e.id} delay={(i % 3) * 90}><EventCard event={e} /></Reveal>)}</div>}
       {data && <Pagination page={page} count={data.count} pageSize={PAGE_SIZE} onChange={setPage} />}
     </div>
   )
@@ -99,6 +103,7 @@ export function EventDetailPage() {
             <span className="flex items-center gap-2"><CalendarDays className="size-4" aria-hidden />{formatDateTime(event.starts_at)}</span>
           </span>
         } />
+        <CoverArt event={event} className="h-48 rounded-[20px] shadow-[0_18px_40px_-18px_rgba(40,80,200,.5)] sm:h-60" />
         {event.description && <p className="max-w-2xl whitespace-pre-line text-text/85">{event.description}</p>}
         <Card>
           <SectionHeader title="Choose your seat" description={`${availableCount} of ${event.seats.length} seats available. One seat per booking, up to 4 per event.`} />

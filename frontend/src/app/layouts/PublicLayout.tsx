@@ -24,7 +24,8 @@ export function PublicLayout() {
   const status = useAuthStore((s) => s.status)
   const logout = useLogout()
   const nav = useNavigate()
-  const isHome = useLocation().pathname === '/'
+  const loc = useLocation()
+  const isHome = loc.pathname === '/'
     const [open, setOpen] = useState(false)
   const [slot, setSlot] = useState<HTMLElement | null>(null)
   const close = () => setOpen(false)
@@ -94,7 +95,7 @@ export function PublicLayout() {
         </div>
       )}
       <BandSlotContext.Provider value={isHome ? null : slot}>
-        <main id="main" className={cn('flex-1', isHome ? 'w-full' : 'mx-auto w-full max-w-[1280px] px-4 pb-10 pt-2 sm:px-6')}><Outlet /></main>
+        <main id="main" className={cn('flex-1', isHome ? 'w-full' : 'mx-auto w-full max-w-[1280px] px-4 pb-10 pt-2 sm:px-6')}><div key={loc.pathname} className="page-in"><Outlet /></div></main>
       </BandSlotContext.Provider>
       <footer className="bg-[#061638] py-7 text-center text-sm text-[#b9c8e5]">Ticketing: Discover. Book. Experience.</footer>
       <ToastViewport />

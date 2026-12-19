@@ -7,7 +7,7 @@ type Size = 'sm' | 'md' | 'lg'
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> { variant?: Variant; size?: Size; loading?: boolean }
 
 const variants: Record<Variant, string> = {
-  primary: 'bg-[linear-gradient(105deg,#813bff_0%,#426cff_52%,#35bfff_100%)] text-white shadow-[0_8px_22px_-8px_rgba(80,100,255,0.7)] hover:brightness-110',
+  primary: 'btn-shine relative overflow-hidden bg-[linear-gradient(105deg,#813bff_0%,#426cff_52%,#35bfff_100%)] text-white shadow-[0_8px_22px_-8px_rgba(80,100,255,0.7)] hover:brightness-110',
   secondary: 'bg-navy-950 text-white hover:bg-[#0b1f49]',
   outline: 'border border-border bg-surface text-text hover:border-blue-500/50 hover:bg-bg',
   danger: 'bg-danger text-white hover:opacity-90',
