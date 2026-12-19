@@ -1,11 +1,13 @@
 import { useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { LogOut, Menu, Ticket, X } from 'lucide-react'
+import { LogOut, Menu, X } from 'lucide-react'
 import { useAuthStore } from '@/stores/auth'
 import { useLogout } from '@/features/auth/hooks'
 import { Button, buttonClass } from '@/components/ui/Button'
 import { cn } from '@/components/ui/cn'
 import { ToastViewport } from '@/components/feedback/Toast'
+import { BandSlotContext } from '@/components/ui/Card'
+import '@/features/home/hero.css'
 
 function BrandMark({ className }: { className?: string }) {
   return (
@@ -22,16 +24,16 @@ export function PublicLayout() {
   const status = useAuthStore((s) => s.status)
   const logout = useLogout()
   const nav = useNavigate()
-  const isHome = useLocation().pathname === '/'
-  const [open, setOpen] = useState(false)
+  const loc = useLocation()
+  const isHome = loc.pathname === '/'
+    const [open, setOpen] = useState(false)
+  const [slot, setSlot] = useState<HTMLElement | null>(null)
   const close = () => setOpen(false)
 
   // On the home page the navbar floats over the dark hero; everywhere else it is the plain light bar.
   const link = ({ isActive }: { isActive: boolean }) => cn(
     'rounded-lg px-3 py-2 text-sm font-medium',
-    isHome
-      ? (isActive ? 'bg-white/15 text-white' : 'text-white/85 hover:bg-white/10 hover:text-white')
-      : (isActive ? 'bg-blue-700/10 text-blue-700' : 'text-text hover:bg-bg'),
+    isActive ? 'bg-white/15 text-white' : 'text-white/85 hover:bg-white/10 hover:text-white',
   )
   const items = (
     <>
@@ -46,34 +48,32 @@ export function PublicLayout() {
   return (
     <div className="flex min-h-screen flex-col">
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-surface focus:px-3 focus:py-2">Skip to content</a>
-      <header className={cn(isHome ? 'absolute inset-x-0 top-0 z-30 px-3 pt-3 sm:px-6 sm:pt-5' : 'sticky top-0 z-30 border-b border-border bg-surface/95 backdrop-blur')}>
-        <div className={cn(isHome && 'mx-auto max-w-[1380px] border border-white/10 bg-[#0b1f49]/55 backdrop-blur-md', isHome && (open ? 'rounded-3xl' : 'rounded-full'))}>
-          <div className={cn('mx-auto flex items-center gap-4', isHome ? 'h-16 px-4 sm:px-7' : 'h-16 max-w-[1280px] px-4 sm:px-6')}>
-            <Link to="/" className={cn('flex items-center gap-2 text-lg font-bold', isHome ? 'text-white' : 'text-navy-950')}>
-              {isHome
-                ? <BrandMark className="size-8" />
-                : <span className="rounded-lg bg-navy-950 p-1.5 text-sky-300"><Ticket className="size-4" aria-hidden /></span>}
+      <header className="absolute inset-x-0 top-0 z-30 px-3 pt-3 sm:px-6 sm:pt-5">
+        <div className={cn('mx-auto max-w-[1380px] border border-white/10 bg-[#0b1f49]/55 backdrop-blur-md', open ? 'rounded-3xl' : 'rounded-full')}>
+          <div className="mx-auto flex h-16 items-center gap-4 px-4 sm:px-7">
+            <Link to="/" className="flex items-center gap-2 text-lg font-bold text-white">
+              <BrandMark className="size-8" />
               Ticketing
             </Link>
             <nav aria-label="Main" className="ml-4 hidden items-center gap-1 md:flex">{items}</nav>
             <div className="ml-auto hidden items-center gap-2 md:flex">
               {status === 'authenticated' ? (
                 <>
-                  <span className={cn('text-sm', isHome ? 'text-white/85' : 'text-muted')}>{user?.username}</span>
-                  {isHome && <span className="h-5 w-px bg-white/20" aria-hidden />}
-                  <Button variant={isHome ? 'ghost' : 'outline'} size="sm" className={cn(isHome && '!text-white hover:!bg-white/10')} onClick={signOut}><LogOut className="size-4" aria-hidden />Sign out</Button>
+                  <span className="text-sm text-white/85">{user?.username}</span>
+                  <span className="h-5 w-px bg-white/20" aria-hidden />
+                  <Button variant="ghost" size="sm" className="!text-white hover:!bg-white/10" onClick={signOut}><LogOut className="size-4" aria-hidden />Sign out</Button>
                 </>
               ) : status === 'anonymous' ? (
                 <>
-                  <Link to="/login" className={buttonClass('ghost', 'sm', isHome ? '!text-white hover:!bg-white/10' : undefined)}>Sign in</Link>
-                  <Link to="/register" className={buttonClass('primary', 'sm', isHome ? '!bg-white !text-navy-950 hover:!bg-sky-300' : undefined)}>Create account</Link>
+                  <Link to="/login" className={buttonClass('ghost', 'sm', '!text-white hover:!bg-white/10')}>Sign in</Link>
+                  <Link to="/register" className={buttonClass('primary', 'sm', '!bg-white !bg-none !text-navy-950 hover:!bg-sky-300')}>Create account</Link>
                 </>
               ) : null}
             </div>
-            <button className={cn('ml-auto rounded-lg p-2 md:hidden', isHome && 'text-white')} aria-label={open ? 'Close menu' : 'Open menu'} aria-expanded={open} onClick={() => setOpen((o) => !o)}>{open ? <X className="size-5" /> : <Menu className="size-5" />}</button>
+            <button className="ml-auto rounded-lg p-2 text-white md:hidden" aria-label={open ? 'Close menu' : 'Open menu'} aria-expanded={open} onClick={() => setOpen((o) => !o)}>{open ? <X className="size-5" /> : <Menu className="size-5" />}</button>
           </div>
           {open && (
-            <div className={cn('px-4 pb-4 pt-2 md:hidden', isHome ? 'border-t border-white/10' : 'border-t border-border')}>
+            <div className="border-t border-white/10 px-4 pb-4 pt-2 md:hidden">
               <nav aria-label="Mobile" className="flex flex-col gap-1">{items}</nav>
               <div className="mt-3 flex gap-2">
                 {status === 'authenticated'
@@ -84,8 +84,20 @@ export function PublicLayout() {
           )}
         </div>
       </header>
-      <main id="main" className={cn('flex-1', isHome ? 'w-full' : 'mx-auto w-full max-w-[1280px] px-4 py-8 sm:px-6')}><Outlet /></main>
-      <footer className="border-t border-border bg-surface py-6 text-center text-sm text-muted">Ticketing: Discover. Book. Experience.</footer>
+      {!isHome && (
+        <div className="hero relative">
+          <div className="hero-glow hero-glow--blue left-[-10%] top-[-40%] h-[120%] w-[50%]" aria-hidden />
+          <div className="hero-glow hero-glow--purple bottom-[-50%] right-[-8%] h-[130%] w-[45%]" aria-hidden />
+          <div ref={setSlot} className="mx-auto min-h-[6rem] max-w-[1280px] px-4 pb-16 pt-28 sm:px-6 sm:pb-20 sm:pt-32" />
+          <svg viewBox="0 0 1440 80" preserveAspectRatio="none" className="absolute inset-x-0 bottom-[-1px] h-10 w-full sm:h-14" aria-hidden focusable="false">
+            <path d="M0 80V40C240 6 520 4 760 28C1020 54 1240 62 1440 24V80Z" style={{ fill: 'var(--color-bg)' }} />
+          </svg>
+        </div>
+      )}
+      <BandSlotContext.Provider value={isHome ? null : slot}>
+        <main id="main" className={cn('flex-1', isHome ? 'w-full' : 'mx-auto w-full max-w-[1280px] px-4 pb-10 pt-2 sm:px-6')}><div key={loc.pathname} className="page-in"><Outlet /></div></main>
+      </BandSlotContext.Provider>
+      <footer className="bg-[#061638] py-7 text-center text-sm text-[#b9c8e5]">Ticketing: Discover. Book. Experience.</footer>
       <ToastViewport />
     </div>
   )

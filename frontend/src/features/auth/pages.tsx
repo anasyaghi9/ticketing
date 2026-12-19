@@ -5,16 +5,15 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useLogin, useRegister } from './hooks'
 import { Button } from '@/components/ui/Button'
 import { Input, PasswordInput } from '@/components/ui/Input'
-import { Card } from '@/components/ui/Card'
+import { Card, PageHeader } from '@/components/ui/Card'
 import { InlineAlert } from '@/components/feedback/States'
 import { getErrorMessage, getFieldErrors, getStatus } from '@/lib/errors'
 
 function Shell({ title, subtitle, children, footer }: { title: string; subtitle: string; children: React.ReactNode; footer: React.ReactNode }) {
   return (
-    <div className="mx-auto max-w-md py-6">
-      <h1 className="text-3xl">{title}</h1>
-      <p className="mt-1.5 text-muted">{subtitle}</p>
-      <Card className="mt-6 space-y-4 p-6">{children}</Card>
+    <div className="mx-auto max-w-md py-4">
+      <PageHeader title={title} description={subtitle} />
+      <Card className="space-y-4 p-6">{children}</Card>
       <p className="mt-5 text-center text-sm text-muted">{footer}</p>
     </div>
   )

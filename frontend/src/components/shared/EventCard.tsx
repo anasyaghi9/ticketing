@@ -2,14 +2,15 @@ import { Link } from 'react-router-dom'
 import { CalendarDays, MapPin, ArrowUpRight } from 'lucide-react'
 import type { EventSummary } from '@/types/api'
 import { formatDateTime, monthDay } from '@/utils/format'
+import { CoverArt } from './CoverArt'
 
 export function EventCard({ event }: { event: EventSummary }) {
   const { month, day } = monthDay(event.starts_at)
   return (
-    <Link to={`/events/${event.id}`} className="group flex flex-col overflow-hidden rounded-[14px] border border-border bg-surface transition hover:-translate-y-0.5 hover:border-blue-500/50 hover:shadow-md">
-      <div className="relative flex h-32 items-end bg-navy-950 p-4" aria-hidden>
-        <div className="absolute inset-0 opacity-40" style={{ backgroundImage: 'radial-gradient(circle at 80% 20%, var(--color-sky-300), transparent 55%)' }} />
-        <div className="relative rounded-lg bg-surface px-3 py-1.5 text-center leading-tight">
+    <Link to={`/events/${event.id}`} className="event-card group flex h-full flex-col overflow-hidden rounded-[20px] border border-border bg-surface shadow-[0_2px_10px_-4px_rgba(11,31,73,0.12)] transition hover:-translate-y-1 hover:border-blue-500/50 hover:shadow-[0_18px_36px_-14px_rgba(40,80,200,0.35)]">
+      <div className="relative">
+        <CoverArt event={event} className="h-44" />
+        <div className="absolute bottom-3 left-4 rounded-xl bg-white/95 px-3 py-1.5 text-center leading-tight shadow-lg" aria-hidden>
           <div className="text-[11px] font-semibold tracking-wider text-blue-700">{month}</div>
           <div className="text-xl font-bold text-navy-950">{day}</div>
         </div>
@@ -27,5 +28,5 @@ export function EventCard({ event }: { event: EventSummary }) {
 }
 
 export function EventCardSkeleton() {
-  return <div aria-hidden className="h-64 animate-pulse rounded-[14px] bg-border/60" />
+  return <div aria-hidden className="h-64 animate-pulse rounded-[20px] bg-border/60" />
 }
